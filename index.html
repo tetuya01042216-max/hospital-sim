@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="description" content="民間医療法人・公立病院の経営とキャッシュフロー、看護配置基準、病棟ユニット戦略を指揮するリアル病院経営シミュレーション。" />
+  <!-- iPhone / Safari PWA（ホーム画面追加・スタンドアロン表示）対応 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="病院経営SIM" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>急性期病院マネジメント — 病院経営シミュレーション</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 単色インラインSVGアイコン定義（絵文字不使用） -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display: none;" aria-hidden="true">
+    <defs>
+      <symbol id="ic-home" viewBox="0 0 24 24">
+        <path d="M3 10.5L12 3l9 7.5" />
+        <path d="M5 9.5V20h14V9.5" />
+        <path d="M9.5 20v-6h5v6" />
+      </symbol>
+      <symbol id="ic-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol id="ic-building" viewBox="0 0 24 24">
+        <rect x="4" y="3" width="16" height="18" rx="1.5" />
+        <path d="M9 21v-4h6v4" />
+        <path d="M12 7v4" />
+        <path d="M10 9h4" />
+        <path d="M8 14h.01M12 14h.01M16 14h.01" />
+      </symbol>
+      <symbol id="ic-chart" viewBox="0 0 24 24">
+        <path d="M3 3v18h18" />
+        <path d="M7 15l4-4 3 3 6-7" />
+      </symbol>
+      <symbol id="ic-wallet" viewBox="0 0 24 24">
+        <rect x="2" y="5" width="20" height="14" rx="2" />
+        <path d="M2 10h20" />
+        <path d="M16 14h2" />
+      </symbol>
+      <symbol id="ic-bed" viewBox="0 0 24 24">
+        <path d="M2 18V8" />
+        <path d="M2 14h20v4" />
+        <path d="M22 14v-2a3 3 0 0 0-3-3H8v5" />
+        <circle cx="5.5" cy="10.5" r="1.5" />
+      </symbol>
+      <symbol id="ic-activity" viewBox="0 0 24 24">
+        <polyline points="22 12 18 12 15 20 9 4 6 12 2 12" />
+      </symbol>
+      <symbol id="ic-shield" viewBox="0 0 24 24">
+        <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
+        <path d="M12 8v5" />
+        <path d="M9.5 10.5h5" />
+      </symbol>
+      <symbol id="ic-alert" viewBox="0 0 24 24">
+        <path d="M10.3 3.9L1.8 18.2A2 2 0 0 0 3.5 21h17a2 2 0 0 0 1.7-2.8L13.7 3.9a2 2 0 0 0-3.4 0z" />
+        <line x1="12" y1="9" x2="12" y2="13.5" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </symbol>
+      <symbol id="ic-arrow-right" viewBox="0 0 24 24">
+        <line x1="5" y1="12" x2="19" y2="12" />
+        <polyline points="13 6 19 12 13 18" />
+      </symbol>
+      <symbol id="ic-arrow-left" viewBox="0 0 24 24">
+        <line x1="19" y1="12" x2="5" y2="12" />
+        <polyline points="11 6 5 12 11 18" />
+      </symbol>
+      <symbol id="ic-file" viewBox="0 0 24 24">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+        <polyline points="14 2 14 8 20 8" />
+        <line x1="8" y1="13" x2="16" y2="13" />
+        <line x1="8" y1="17" x2="13" y2="17" />
+      </symbol>
+      <symbol id="ic-bank" viewBox="0 0 24 24">
+        <polygon points="12 3 2 8 22 8 12 3" />
+        <line x1="5" y1="8" x2="5" y2="18" />
+        <line x1="9.5" y1="8" x2="9.5" y2="18" />
+        <line x1="14.5" y1="8" x2="14.5" y2="18" />
+        <line x1="19" y1="8" x2="19" y2="18" />
+        <line x1="2" y1="18" x2="22" y2="18" />
+        <line x1="2" y1="21" x2="22" y2="21" />
+      </symbol>
+      <symbol id="ic-heart" viewBox="0 0 24 24">
+        <path d="M20.4 4.6a5.5 5.5 0 0 0-7.8 0L12 5.2l-.6-.6a5.5 5.5 0 0 0-7.8 7.8l.6.6L12 21l7.8-8 .6-.6a5.5 5.5 0 0 0 0-7.8z" />
+      </symbol>
+      <symbol id="ic-help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M9.5 9.2a2.6 2.6 0 0 1 5 1c0 1.8-2.5 2.2-2.5 3.8" />
+        <line x1="12" y1="17.2" x2="12.01" y2="17.2" />
+      </symbol>
+      <symbol id="ic-check" viewBox="0 0 24 24">
+        <polyline points="20 6 9 17 4 12" />
+      </symbol>
+      <symbol id="ic-refresh" viewBox="0 0 24 24">
+        <polyline points="23 4 23 10 17 10" />
+        <path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10" />
+      </symbol>
+      <symbol id="ic-target" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="5" />
+        <circle cx="12" cy="12" r="1.5" />
+      </symbol>
+      <symbol id="ic-close" viewBox="0 0 24 24">
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+      </symbol>
+      <symbol id="ic-sliders" viewBox="0 0 24 24">
+        <line x1="4" y1="21" x2="4" y2="14" />
+        <line x1="4" y1="10" x2="4" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="12" />
+        <line x1="12" y1="8" x2="12" y2="3" />
+        <line x1="20" y1="21" x2="20" y2="16" />
+        <line x1="20" y1="12" x2="20" y2="3" />
+        <line x1="1" y1="14" x2="7" y2="14" />
+        <line x1="9" y1="8" x2="15" y2="8" />
+        <line x1="17" y1="16" x2="23" y2="16" />
+      </symbol>
+      <symbol id="ic-clipboard" viewBox="0 0 24 24">
+        <path d="M9 4h6a1 1 0 0 1 1 1v2H8V5a1 1 0 0 1 1-1z" />
+        <path d="M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+        <line x1="8" y1="12" x2="16" y2="12" />
+        <line x1="8" y1="16" x2="13" y2="16" />
+      </symbol>
+      <symbol id="ic-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <line x1="12" y1="11" x2="12" y2="16.5" />
+        <line x1="12" y1="7.5" x2="12.01" y2="7.5" />
+      </symbol>
+      <symbol id="ic-briefcase" viewBox="0 0 24 24">
+        <rect x="3" y="7" width="18" height="13" rx="2" />
+        <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+        <path d="M3 12.5h18" />
+        <line x1="12" y1="11.5" x2="12" y2="13.5" />
+      </symbol>
+      <symbol id="ic-map" viewBox="0 0 24 24">
+        <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+        <line x1="9" y1="3" x2="9" y2="18" />
+        <line x1="15" y1="6" x2="15" y2="21" />
+      </symbol>
+      <symbol id="ic-layers" viewBox="0 0 24 24">
+        <polygon points="12 3 2 8.5 12 14 22 8.5 12 3" />
+        <polyline points="2 13 12 18.5 22 13" />
+        <polyline points="2 17.5 12 23 22 17.5" />
+      </symbol>
+      <symbol id="ic-award" viewBox="0 0 24 24">
+        <circle cx="12" cy="8.5" r="5.5" />
+        <polyline points="8.5 13.5 7 21 12 18.5 17 21 15.5 13.5" />
+      </symbol>
+      <symbol id="ic-flag" viewBox="0 0 24 24">
+        <path d="M5 21V4" />
+        <path d="M5 4h12l-2.5 4.5L17 13H5" />
+      </symbol>
+      <symbol id="ic-scale" viewBox="0 0 24 24">
+        <line x1="12" y1="3" x2="12" y2="21" />
+        <line x1="5" y1="7" x2="19" y2="7" />
+        <path d="M3 14l2.5-7L8 14a2.5 2.5 0 0 1-5 0z" />
+        <path d="M16 14l2.5-7L21 14a2.5 2.5 0 0 1-5 0z" />
+        <line x1="8" y1="21" x2="16" y2="21" />
+      </symbol>
+      <symbol id="ic-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <polyline points="12 7 12 12 15.5 14" />
+      </symbol>
+      <symbol id="ic-message" viewBox="0 0 24 24">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        <line x1="8" y1="9.5" x2="16" y2="9.5" />
+        <line x1="8" y1="13" x2="13" y2="13" />
+      </symbol>
+      <symbol id="ic-external" viewBox="0 0 24 24">
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        <polyline points="15 3 21 3 21 9" />
+        <line x1="10" y1="14" x2="21" y2="3" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+    <!-- 固定トップステータスバー -->
+    <header class="top-bar">
+      <div class="top-bar-meta">
+        <div class="meta-left">
+          <span class="date-label num" id="hdr-date">1年目 4月</span>
+          <span class="tier-badge" id="hdr-tier">10対1</span>
+          <span class="season-tag" id="hdr-season">新年度</span>
+        </div>
+        <div class="meta-right">
+          <button type="button" class="quality-pill term-trigger" data-term="quality" aria-label="医療の質の解説を表示">
+            <svg class="ic ic-xs"><use href="#ic-shield"></use></svg>
+            <span>医療の質</span>
+            <strong class="num" id="hdr-quality">55</strong>
+            <svg class="ic ic-xxs info-tint"><use href="#ic-info"></use></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btn-help" aria-label="前任院長からの引き継ぎ書を開く" title="引き継ぎ書（？）">
+            <svg class="ic ic-sm"><use href="#ic-help"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 開設主体モード＆固有指標ステータス行 -->
+      <div class="mode-status-bar">
+        <button type="button" class="mode-badge-btn term-trigger" data-term="hospital_mode" id="hdr-mode-btn">
+          <span class="mode-dot" id="hdr-mode-dot"></span>
+          <span id="hdr-mode-label">民間医療法人</span>
+          <svg class="ic ic-xxs info-tint"><use href="#ic-info"></use></svg>
+        </button>
+        <div class="mode-metrics-right num" id="hdr-mode-metrics"></div>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-cell" id="kpi-cash-cell">
+          <div class="kpi-label">
+            <svg class="ic ic-xs"><use href="#ic-wallet"></use></svg>
+            <span>現金</span>
+          </div>
+          <div class="kpi-value num" id="hdr-cash">2,000万</div>
+          <div class="kpi-sub num" id="hdr-receivables">売掛 7,800万</div>
+        </div>
+
+        <div class="kpi-cell">
+          <div class="kpi-label">
+            <svg class="ic ic-xs"><use href="#ic-bed"></use></svg>
+            <span>稼働率</span>
+          </div>
+          <div class="kpi-value num" id="hdr-occupancy">78%</div>
+          <div class="kpi-sub num" id="hdr-beds">39 / 50床</div>
+        </div>
+
+        <div class="kpi-cell">
+          <div class="kpi-label">
+            <svg class="ic ic-xs"><use href="#ic-users"></use></svg>
+            <span>総人員</span>
+          </div>
+          <div class="kpi-value num" id="hdr-staff">34名</div>
+          <div class="kpi-sub num" id="hdr-labor-ratio">人件費率 48%</div>
+        </div>
+
+        <div class="kpi-cell" id="kpi-fatigue-cell">
+          <div class="kpi-label">
+            <svg class="ic ic-xs"><use href="#ic-activity"></use></svg>
+            <span>疲労度</span>
+          </div>
+          <div class="kpi-value num" id="hdr-fatigue">25%</div>
+          <div class="fatigue-mini-track">
+            <div class="fatigue-mini-fill" id="hdr-fatigue-bar" style="width: 25%;"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- メインコンテンツ（タブ切替） -->
+    <main class="main-content" id="main-content">
+      <!-- タブ1: ホーム（経営ダッシュボード） -->
+      <section class="tab-panel active" id="panel-home" data-tab="home">
+        <div id="alert-stack" class="alert-stack"></div>
+
+        <!-- 経営参謀（事務長）動的アドバイスカード -->
+        <article class="advisor-card" id="advisor-card">
+          <header class="advisor-head">
+            <div class="advisor-id">
+              <span class="advisor-icon-box">
+                <svg class="ic ic-sm"><use href="#ic-briefcase"></use></svg>
+              </span>
+              <div>
+                <div class="advisor-role">経営参謀（事務長）所見</div>
+                <div class="advisor-sub-hint">タップで視点を切替</div>
+              </div>
+            </div>
+            <span class="advisor-badge" id="advisor-priority-chip">安定推移</span>
+          </header>
+
+          <div class="advisor-tabs" id="advisor-view-tabs" role="tablist" aria-label="アドバイス観点">
+            <button type="button" class="advisor-tab active" data-view="finance">資金繰り</button>
+            <button type="button" class="advisor-tab" data-view="staff">人員・負荷</button>
+            <button type="button" class="advisor-tab" data-view="efficiency">収益・効率</button>
+          </div>
+
+          <div class="advisor-body" id="advisor-body-tap" role="button" tabindex="0" aria-label="タップして次の観点のアドバイスへ切り替え">
+            <p class="advisor-summary" id="advisor-summary"></p>
+            <div class="advisor-action-line">
+              <span class="advisor-action-tag">検討案</span>
+              <span id="advisor-action"></span>
+            </div>
+          </div>
+        </article>
+
+        <!-- キャッシュフロー予報カード -->
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-wallet"></use></svg>
+              <h2>当月キャッシュフロー予報</h2>
+            </div>
+            <span class="status-chip" id="cf-risk-chip">安全圏</span>
+          </header>
+          <div class="card-body">
+            <div class="cf-grid">
+              <div class="cf-row">
+                <span class="cf-label label-with-info">
+                  <span>今月入金予定<small>（2ヶ月前 売掛金）</small></span>
+                  <button type="button" class="term-info-btn" data-term="receivables" aria-label="売掛金の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+                </span>
+                <span class="cf-val num positive" id="cf-inflow">+3,900万</span>
+              </div>
+              <div class="cf-row">
+                <span class="cf-label">当月見込支出<small>（人件・材料・固定・返済）</small></span>
+                <span class="cf-val num negative" id="cf-outflow">-3,788万</span>
+              </div>
+              <div class="cf-row cf-row-divider">
+                <span class="cf-label strong">月末予測キャッシュ</span>
+                <span class="cf-val num strong" id="cf-projected-cash">2,112万</span>
+              </div>
+            </div>
+
+            <div class="cf-sub-strip">
+              <div class="cf-sub-item">
+                <span class="cf-sub-label label-with-info">
+                  <span>予測営業利益</span>
+                  <button type="button" class="term-info-btn" data-term="operating_profit" aria-label="営業利益の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+                </span>
+                <strong class="num" id="cf-est-profit">+107万</strong>
+              </div>
+              <div class="cf-sub-item">
+                <span class="cf-sub-label">来月入金予定（1ヶ月前）</span>
+                <strong class="num" id="cf-next-inflow">+3,900万</strong>
+              </div>
+              <div class="cf-sub-item">
+                <span class="cf-sub-label">2ヶ月後入金見込（当月分）</span>
+                <strong class="num" id="cf-two-month-inflow">+3,895万</strong>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- 公立モード：公募・議会承認待ち案件リスト（待機案件がある時のみ表示） -->
+        <article class="card hidden" id="pending-queue-card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-clock"></use></svg>
+              <h2>公募・議会承認待ち案件</h2>
+            </div>
+            <span class="meta-code num" id="pending-queue-count">0件</span>
+          </header>
+          <div class="card-body">
+            <div class="pending-list" id="pending-queue-list"></div>
+          </div>
+        </article>
+
+        <!-- 患者受入方針＆病棟運営カード -->
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-bed"></use></svg>
+              <h2>病棟稼働・患者受入方針</h2>
+            </div>
+            <span class="meta-code num" id="home-bed-cap">50床体制</span>
+          </header>
+          <div class="card-body">
+            <!-- 医療圏・地域支持率ミニバー -->
+            <div class="region-strip">
+              <button type="button" class="region-map-trigger" id="btn-open-region-map">
+                <svg class="ic ic-xs"><use href="#ic-map"></use></svg>
+                <span class="region-name" id="home-region-name">郊外ベッドタウン医療圏</span>
+                <span class="region-map-cta">競合マップ</span>
+              </button>
+              <div class="support-pill">
+                <span class="label-with-info">
+                  <span>支持率</span>
+                  <button type="button" class="term-info-btn" data-term="regional_support" aria-label="地域支持率の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+                </span>
+                <strong class="num" id="home-regional-support">30%</strong>
+              </div>
+            </div>
+
+            <div class="policy-segment" id="policy-selector" role="radiogroup" aria-label="患者受入方針">
+              <button type="button" class="policy-btn" data-policy="relaxed">
+                <span class="policy-name">ゆとり</span>
+                <span class="policy-rate num">70%</span>
+              </button>
+              <button type="button" class="policy-btn active" data-policy="standard">
+                <span class="policy-name">標準</span>
+                <span class="policy-rate num">80%</span>
+              </button>
+              <button type="button" class="policy-btn" data-policy="aggressive">
+                <span class="policy-name">積極</span>
+                <span class="policy-rate num">90%</span>
+              </button>
+              <button type="button" class="policy-btn" data-policy="limit">
+                <span class="policy-name">限界救急</span>
+                <span class="policy-rate num">98%</span>
+              </button>
+            </div>
+
+            <div class="occupancy-meter-block">
+              <div class="meter-header">
+                <span class="label-with-info">
+                  <span>実稼働予測（受入上限考慮）</span>
+                  <button type="button" class="term-info-btn" data-term="occupancy" aria-label="病床稼働率の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+                </span>
+                <span class="num strong" id="home-occ-detail">78.0% / 平均39.0人</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="home-occ-bar" style="width: 78%;"></div>
+              </div>
+              <div class="meter-footnotes num" id="home-occ-limits">
+                需要上限 81% / 医師上限 100%
+              </div>
+            </div>
+
+            <!-- 病棟ユニット別 稼働ミニサマリー -->
+            <div class="home-unit-strip" id="home-unit-strip"></div>
+
+            <div class="mini-kpi-3">
+              <div class="mini-kpi-box">
+                <span class="mini-kpi-label label-with-info">
+                  <span>看護基準</span>
+                  <button type="button" class="term-info-btn" data-term="nursing_tier" aria-label="看護配置基準の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+                </span>
+                <strong class="num" id="home-nurse-tier">10対1</strong>
+                <span class="mini-kpi-note num" id="home-nurse-margin">余裕 +2名</span>
+              </div>
+              <div class="mini-kpi-box">
+                <span class="mini-kpi-label label-with-info">
+                  <span>平均在院日数</span>
+                  <button type="button" class="term-info-btn" data-term="alos" aria-label="平均在院日数の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+                </span>
+                <strong class="num" id="home-alos">18.5日</strong>
+                <span class="mini-kpi-note num" id="home-unit-mod">単価係数 0.99x</span>
+              </div>
+              <div class="mini-kpi-box">
+                <span class="mini-kpi-label label-with-info">
+                  <span>疲労変動</span>
+                  <button type="button" class="term-info-btn" data-term="fatigue" aria-label="スタッフ疲労度の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+                </span>
+                <strong class="num" id="home-fatigue-delta">-1pt</strong>
+                <span class="mini-kpi-note" id="home-fatigue-state">良好</span>
+              </div>
+            </div>
+
+            <!-- ステージ固有：組織ガバナンス＆診療報酬改定ステータス行 -->
+            <div class="home-stage-strip" id="home-stage-strip"></div>
+          </div>
+        </article>
+
+        <!-- 経営目標進捗 -->
+        <div id="active-effects-bar" class="active-effects-bar"></div>
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-target"></use></svg>
+              <h2>経営マイルストーン</h2>
+            </div>
+            <div class="meta-right">
+              <span class="meta-code num" id="goal-turn-label">1 / 36ヶ月</span>
+              <button type="button" class="briefing-link-btn" id="btn-open-chronicle">
+                <svg class="ic ic-xs"><use href="#ic-flag"></use></svg>
+                <span>沿革・総括</span>
+              </button>
+            </div>
+          </header>
+          <div class="card-body">
+            <div class="milestone-list" id="milestone-list"></div>
+          </div>
+        </article>
+
+        <!-- 直近レポート・ログ -->
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-file"></use></svg>
+              <h2>院内運営ログ</h2>
+            </div>
+            <button type="button" class="briefing-link-btn" id="btn-home-briefing" aria-label="前任院長からの引き継ぎ書を再確認する">
+              <svg class="ic ic-xs"><use href="#ic-help"></use></svg>
+              <span>引き継ぎ書</span>
+            </button>
+          </header>
+          <div class="card-body">
+            <ul class="log-list" id="home-log-list"></ul>
+          </div>
+        </article>
+      </section>
+
+      <!-- タブ2: 人事（採用・配置・スター医師） -->
+      <section class="tab-panel" id="panel-staff" data-tab="staff">
+        <!-- 人事サブタブ切替 -->
+        <div class="sub-tab-bar" id="staff-sub-tabs" role="tablist" aria-label="人事カテゴリ">
+          <button type="button" class="sub-tab-btn active" data-subtab="general">
+            <svg class="ic ic-xs"><use href="#ic-users"></use></svg>
+            <span>一般職員管理</span>
+          </button>
+          <button type="button" class="sub-tab-btn" data-subtab="stars">
+            <svg class="ic ic-xs"><use href="#ic-award"></use></svg>
+            <span>スター医師</span>
+            <span class="sub-tab-count num" id="subtab-star-count">0/2</span>
+          </button>
+        </div>
+
+        <!-- サブ1: 一般職員管理 -->
+        <div class="staff-sub-panel active" id="staff-sub-general">
+          <article class="card sim-card">
+            <header class="card-header">
+              <div class="card-title">
+                <svg class="ic ic-sm"><use href="#ic-shield"></use></svg>
+                <h2>看護配置・増床シミュレーター</h2>
+                <button type="button" class="term-info-btn" data-term="nursing_tier" aria-label="看護配置基準の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+              </div>
+              <div class="meta-right">
+                <span class="sim-mode-tag">試算モード</span>
+                <span class="tier-badge inline" id="sim-current-tier">10対1</span>
+              </div>
+            </header>
+            <div class="card-body">
+              <p class="help-caption" id="sim-patient-base">現在実績：平均入院患者 39.0人 ／ 看護師 22名 ／ 在院日数 18.5日</p>
+
+              <!-- What-If パラメータ操作パネル -->
+              <div class="sim-controls" id="sim-controls">
+                <!-- 1. 想定病床数 -->
+                <div class="sim-control-block">
+                  <div class="sim-control-head">
+                    <span class="sim-control-label">想定病床数</span>
+                    <strong class="sim-control-val num" id="sim-beds-readout">50床（現在値）</strong>
+                  </div>
+                  <input type="range" class="sim-slider" id="sim-beds-slider" min="50" max="500" step="10" value="50" aria-label="想定病床数" />
+                  <div class="sim-quick-row" id="sim-bed-quick-btns">
+                    <button type="button" class="sim-chip-btn" data-sim-beds="reset">現在値に戻す</button>
+                    <button type="button" class="sim-chip-btn num" data-sim-beds="+10">+10床</button>
+                    <button type="button" class="sim-chip-btn num" data-sim-beds="+50">+50床</button>
+                    <button type="button" class="sim-chip-btn num" data-sim-beds="+100">+100床</button>
+                  </div>
+                </div>
+
+                <!-- 2. 想定稼働率 ＆ 3. 目標看護基準 -->
+                <div class="sim-control-grid2">
+                  <div class="sim-control-block">
+                    <div class="sim-control-head">
+                      <span class="sim-control-label">想定病床稼働率</span>
+                    </div>
+                    <div class="sim-seg-row cols-4" id="sim-occ-btns" role="group" aria-label="想定病床稼働率">
+                      <button type="button" class="sim-seg-btn num" data-sim-occ="0.70">70%</button>
+                      <button type="button" class="sim-seg-btn num active" data-sim-occ="0.80">80%</button>
+                      <button type="button" class="sim-seg-btn num" data-sim-occ="0.90">90%</button>
+                      <button type="button" class="sim-seg-btn is-limit num" data-sim-occ="0.95">95%<span>限界</span></button>
+                    </div>
+                  </div>
+
+                  <div class="sim-control-block">
+                    <div class="sim-control-head">
+                      <span class="sim-control-label">目標看護基準</span>
+                    </div>
+                    <div class="sim-seg-row cols-3" id="sim-tier-btns" role="group" aria-label="目標看護基準">
+                      <button type="button" class="sim-seg-btn num active" data-sim-tier="7">7対1</button>
+                      <button type="button" class="sim-seg-btn num" data-sim-tier="10">10対1</button>
+                      <button type="button" class="sim-seg-btn num" data-sim-tier="13">13対1</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4つの経営試算結果（動的描画） -->
+              <div class="sim-results-grid" id="sim-results-grid"></div>
+
+              <!-- 参謀ワンポイント Go / No-Go 判定 -->
+              <div class="sim-verdict-box" id="sim-verdict-box"></div>
+
+              <!-- 仮定条件ベースの各基準早見表 -->
+              <div class="sim-table-heading">
+                <span>仮定条件での基準別 必要看護師数（ユニット構成・モード反映）</span>
+              </div>
+              <div class="tier-table" id="tier-sim-table"></div>
+            </div>
+          </article>
+
+          <div class="section-heading">
+            <span>職種別 人員管理</span>
+            <span class="label-with-info num">
+              <span id="staff-total-payroll">月間人件費計: 1,864万円</span>
+              <button type="button" class="term-info-btn" data-term="labor_ratio" aria-label="人件費率の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+            </span>
+          </div>
+
+          <div class="staff-card-list" id="staff-card-list"></div>
+        </div>
+
+        <!-- サブ2: スター医師（ヘッドハンティング） -->
+        <div class="staff-sub-panel" id="staff-sub-stars">
+          <article class="card">
+            <header class="card-header">
+              <div class="card-title">
+                <svg class="ic ic-sm"><use href="#ic-award"></use></svg>
+                <h2>在籍中のスター医師（専門医）</h2>
+                <button type="button" class="term-info-btn" data-term="star_doctors" aria-label="スター医師の解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+              </div>
+              <span class="meta-code num" id="star-slot-badge">0 / 2枠</span>
+            </header>
+            <div class="card-body">
+              <div class="star-card-list" id="active-star-list"></div>
+            </div>
+          </article>
+
+          <article class="card">
+            <header class="card-header">
+              <div class="card-title">
+                <svg class="ic ic-sm"><use href="#ic-briefcase"></use></svg>
+                <h2>ヘッドハンティング候補</h2>
+              </div>
+              <button type="button" class="briefing-link-btn num" id="btn-refresh-scout">
+                <svg class="ic ic-xs"><use href="#ic-refresh"></use></svg>
+                <span>再検索 50万</span>
+              </button>
+            </header>
+            <div class="card-body">
+              <p class="help-caption" id="scout-refresh-hint">四半期ごと（4・7・10・1月）に候補3名が自動更新されます。要求条件を満たさない状態が続くと不満が溜まり電撃退局します。</p>
+              <div class="star-card-list" id="scout-star-list"></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- タブ3: 投資・融資 -->
+      <section class="tab-panel" id="panel-invest" data-tab="invest">
+        <!-- 福利厚生（単発） -->
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-heart"></use></svg>
+              <h2>スタッフ慰労・福利厚生</h2>
+            </div>
+            <span class="meta-code">月1回</span>
+          </header>
+          <div class="card-body">
+            <div class="action-row-card">
+              <div class="action-row-info">
+                <div class="action-row-title">院内リフレッシュ施策を実施</div>
+                <p class="action-row-desc">全スタッフの疲労度を即時 <strong>-18pt</strong> 回復し、医療の質を +1 向上させます（当月即時キャッシュアウト）。</p>
+                <div class="action-cost num" id="welfare-cost-label">費用: 170万円（5万 × 34名）</div>
+              </div>
+              <button type="button" class="btn btn-outline" id="btn-welfare">実施</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- 業務改善・ソフト投資（少額施策） -->
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-sliders"></use></svg>
+              <h2>業務改善・ソフト投資</h2>
+            </div>
+            <span class="meta-code num">200万〜400万</span>
+          </header>
+          <div class="card-body">
+            <div class="facility-list" id="soft-invest-list"></div>
+          </div>
+        </article>
+
+        <!-- 病棟ユニット編成・増床（10床単位） -->
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-layers"></use></svg>
+              <h2>病棟ユニット編成・増床</h2>
+              <button type="button" class="term-info-btn" data-term="ward_units" aria-label="病棟ユニットの解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+            </div>
+            <span class="meta-code num" id="expand-bed-status">50 / 500床</span>
+          </header>
+          <div class="card-body">
+            <div class="action-row-card" style="padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border-light);">
+              <div class="action-row-info">
+                <div class="action-row-title">病床を +10床（1ユニット）増床する</div>
+                <p class="action-row-desc">一般急性期ユニットを1つ新設します。地域需要の上限を超えないよう、増床と専門ユニット転換を組み合わせてください。</p>
+                <div class="action-cost num" id="expand-cost-label">建設整備費: 2,000万円 / 固定費 +120万/月</div>
+              </div>
+              <button type="button" class="btn btn-primary-sm" id="btn-expand-beds">増床</button>
+            </div>
+
+            <!-- ステージ2・3解放：新棟建設(+50床) / 救命救急センター / 病院M&A(+100床) -->
+            <div class="stage-expansion-block" id="stage-expansion-actions"></div>
+
+            <div class="unit-convert-head">
+              <span class="unit-convert-label">10床ユニット機能転換（転換元を選択）</span>
+              <button type="button" class="briefing-link-btn" id="btn-invest-region-map">
+                <svg class="ic ic-xs"><use href="#ic-map"></use></svg>
+                <span>地域競合を見る</span>
+              </button>
+            </div>
+            <div class="convert-source-bar" id="convert-source-bar"></div>
+            <div class="unit-card-list" id="ward-unit-list"></div>
+          </div>
+        </article>
+
+        <!-- 組織マネジメント・ガバナンス施策（100床以上で解放） -->
+        <article class="card" id="card-governance">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-scale"></use></svg>
+              <h2>組織マネジメント・ガバナンス</h2>
+              <button type="button" class="term-info-btn" data-term="org_governance" aria-label="組織ガバナンスの解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+            </div>
+            <span class="meta-code num" id="gov-friction-badge">100床で解放</span>
+          </header>
+          <div class="card-body" id="governance-body"></div>
+        </article>
+
+        <!-- 設備投資・体制強化 -->
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-activity"></use></svg>
+              <h2>医療設備・機能体制投資</h2>
+            </div>
+          </header>
+          <div class="card-body">
+            <div class="facility-list" id="facility-list"></div>
+          </div>
+        </article>
+
+        <!-- 銀行融資 -->
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-bank"></use></svg>
+              <h2>銀行融資（運転・設備資金）</h2>
+            </div>
+            <span class="meta-code num" id="loan-limit-label">枠 6,000万</span>
+          </header>
+          <div class="card-body">
+            <div class="loan-summary-grid">
+              <div class="loan-stat">
+                <span>借入残高</span>
+                <strong class="num" id="loan-balance">0万円</strong>
+              </div>
+              <div class="loan-stat">
+                <span>毎月返済（元利）</span>
+                <strong class="num" id="loan-monthly">0万円</strong>
+              </div>
+              <div class="loan-stat">
+                <span>借入可能余力</span>
+                <strong class="num" id="loan-available">6,000万円</strong>
+              </div>
+            </div>
+            <p class="help-caption" id="loan-terms-caption">年利4.5%（月利0.375%）／36ヶ月元金均等返済。融資審査枠は経営実績と医療の質に応じて段階的に拡大します。</p>
+            <div class="loan-actions">
+              <button type="button" class="btn btn-outline" data-loan="1000">+1,000万 借入</button>
+              <button type="button" class="btn btn-outline" data-loan="3000">+3,000万 借入</button>
+              <button type="button" class="btn btn-outline" data-loan="5000">+5,000万 借入</button>
+              <button type="button" class="btn btn-subtle" id="btn-repay-loan">-1,000万 繰上返済</button>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- タブ4: 財務（P/L・C/F推移） -->
+      <section class="tab-panel" id="panel-finance" data-tab="finance">
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-file"></use></svg>
+              <h2>損益（発生）vs キャッシュ（現金）</h2>
+              <button type="button" class="term-info-btn" data-term="operating_profit" aria-label="損益とキャッシュの違いを解説"><svg class="ic ic-xxs"><use href="#ic-info"></use></svg></button>
+            </div>
+            <span class="meta-code" id="fin-period-label">当月見込</span>
+          </header>
+          <div class="card-body">
+            <div class="fin-split" id="fin-statement"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-chart"></use></svg>
+              <h2>現金・営業利益 推移（直近12ヶ月）</h2>
+            </div>
+          </header>
+          <div class="card-body">
+            <div class="chart-legend">
+              <span class="legend-item"><i class="swatch swatch-cash"></i>手元現金</span>
+              <span class="legend-item"><i class="swatch swatch-profit"></i>営業利益</span>
+            </div>
+            <div class="svg-chart-wrap" id="chart-cash-profit"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-activity"></use></svg>
+              <h2>稼働率・疲労度 推移（直近12ヶ月）</h2>
+            </div>
+          </header>
+          <div class="card-body">
+            <div class="chart-legend">
+              <span class="legend-item"><i class="swatch swatch-occ"></i>病床稼働率</span>
+              <span class="legend-item"><i class="swatch swatch-fat"></i>スタッフ疲労度</span>
+            </div>
+            <div class="svg-chart-wrap" id="chart-occ-fatigue"></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-flag"></use></svg>
+              <h2>病院沿革・総合経営評価</h2>
+            </div>
+            <span class="meta-code num" id="fin-rank-badge">評価ランク</span>
+          </header>
+          <div class="card-body">
+            <div class="action-row-card">
+              <div class="action-row-info">
+                <div class="action-row-title">沿革年表と経営ランク総括を見る</div>
+                <p class="action-row-desc">これまでの節目イベント、累計治療患者数、現在の総合経営ランク（S/A/B/C）を確認できます。</p>
+              </div>
+              <button type="button" class="btn btn-primary-sm" id="btn-fin-chronicle">年表を開く</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <header class="card-header">
+            <div class="card-title">
+              <svg class="ic ic-sm"><use href="#ic-refresh"></use></svg>
+              <h2>データ管理</h2>
+            </div>
+            <span class="meta-code">自動保存対応</span>
+          </header>
+          <div class="card-body">
+            <div class="data-reset-row">
+              <p class="help-caption">経営状態はブラウザ（localStorage）に毎ターン自動保存されます。</p>
+              <button type="button" class="btn btn-danger-outline" id="btn-reset-game">最初からやり直す</button>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 全タブ共通の控えめなフッター（感想・バグ報告リンク） -->
+      <div class="app-footer" role="contentinfo">
+        <span class="app-footer-label">急性期病院マネジメント</span>
+        <a
+          class="feedback-link-btn"
+          href="https://docs.google.com/forms/d/1Kird9oiQ2ET8sf5nzNirTmlO_fItsxwHmmghomLiAnE/viewform"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="感想・バグ報告フォームを別タブで開く"
+        >
+          <svg class="ic ic-xs" aria-hidden="true"><use href="#ic-message"></use></svg>
+          <span>感想・バグ報告</span>
+          <svg class="ic ic-xxs feedback-ext-ic" aria-hidden="true"><use href="#ic-external"></use></svg>
+        </a>
+      </div>
+    </main>
+
+    <!-- 固定ボトムアクション＆ナビゲーション -->
+    <footer class="bottom-dock">
+      <div class="turn-action-bar">
+        <button type="button" class="btn-next-turn" id="btn-next-turn">
+          <span class="btn-next-main">
+            <svg class="ic ic-sm"><use href="#ic-arrow-right"></use></svg>
+            <span>次の月へ進む（月次決算）</span>
+          </span>
+          <span class="btn-next-sub num" id="btn-next-preview">予測残高 2,112万</span>
+        </button>
+      </div>
+
+      <nav class="bottom-nav" aria-label="メインナビゲーション">
+        <button type="button" class="nav-item active" data-tab="home">
+          <svg class="ic ic-nav"><use href="#ic-home"></use></svg>
+          <span>ホーム</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="staff">
+          <svg class="ic ic-nav"><use href="#ic-users"></use></svg>
+          <span>人事</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="invest">
+          <svg class="ic ic-nav"><use href="#ic-building"></use></svg>
+          <span>投資・融資</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="finance">
+          <svg class="ic ic-nav"><use href="#ic-chart"></use></svg>
+          <span>財務</span>
+        </button>
+      </nav>
+    </footer>
+  </div>
+
+  <!-- 汎用モーダルオーバーレイ（月次決算 / ゲームオーバー / 目標達成 / ヘルプ） -->
+  <div class="modal-backdrop hidden" id="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet" id="modal-sheet">
+      <header class="modal-header">
+        <h3 class="modal-title" id="modal-title">月次決算レポート</h3>
+        <button type="button" class="icon-btn dark" id="modal-close-x" aria-label="閉じる">
+          <svg class="ic ic-sm"><use href="#ic-close"></use></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="modal-body"></div>
+      <footer class="modal-footer" id="modal-footer"></footer>
+    </div>
+  </div>
+
+  <!-- 用語解説ボトムシート（ワンタップ辞書） -->
+  <div class="term-sheet-backdrop hidden" id="term-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="term-sheet-title">
+    <div class="term-sheet">
+      <header class="term-sheet-head">
+        <div class="term-sheet-title-wrap">
+          <svg class="ic ic-sm"><use href="#ic-info"></use></svg>
+          <h3 id="term-sheet-title">用語解説</h3>
+        </div>
+        <button type="button" class="icon-btn dark" id="term-sheet-close" aria-label="用語解説を閉じる">
+          <svg class="ic ic-sm"><use href="#ic-close"></use></svg>
+        </button>
+      </header>
+      <div class="term-sheet-body" id="term-sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- 軽微なフィードバック用トースト -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

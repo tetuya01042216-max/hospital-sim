@@ -1,0 +1,20 @@
+{
+  "name": "急性期病院マネジメント — 病院経営シミュレーション",
+  "short_name": "病院経営SIM",
+  "description": "民間医療法人・公立病院の経営とキャッシュフロー、看護配置基準、病棟ユニット戦略を指揮するリアル病院経営シミュレーション。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

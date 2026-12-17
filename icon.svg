@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="accent-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+  </defs>
+  <!-- ベース背景（iOSマスク対応のフルブリード矩形） -->
+  <rect width="512" height="512" fill="url(#bg-grad)" />
+  <!-- 微細なダッシュボードグリッド -->
+  <g stroke="#334155" stroke-width="2" opacity="0.45">
+    <line x1="64" y1="128" x2="448" y2="128" />
+    <line x1="64" y1="224" x2="448" y2="224" />
+    <line x1="64" y1="320" x2="448" y2="320" />
+    <line x1="64" y1="416" x2="448" y2="416" />
+  </g>
+  <!-- 外周フレーム -->
+  <rect x="44" y="44" width="424" height="424" rx="56" fill="none" stroke="#334155" stroke-width="6" />
+  <!-- 急性期医療クロス（中央上部） -->
+  <g fill="#f8fafc">
+    <rect x="228" y="102" width="56" height="172" rx="10" />
+    <rect x="170" y="160" width="172" height="56" rx="10" />
+  </g>
+  <!-- クロス内のアクセントコア -->
+  <rect x="242" y="174" width="28" height="28" rx="4" fill="url(#accent-grad)" />
+  <!-- 経営ダッシュボード推移ライン（下部） -->
+  <path
+    d="M 96 384 L 172 356 L 236 372 L 316 312 L 416 276"
+    fill="none"
+    stroke="#38bdf8"
+    stroke-width="14"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- トレンドノード -->
+  <circle cx="96" cy="384" r="10" fill="#0f172a" stroke="#38bdf8" stroke-width="6" />
+  <circle cx="172" cy="356" r="10" fill="#0f172a" stroke="#38bdf8" stroke-width="6" />
+  <circle cx="236" cy="372" r="10" fill="#0f172a" stroke="#38bdf8" stroke-width="6" />
+  <circle cx="316" cy="312" r="10" fill="#0f172a" stroke="#38bdf8" stroke-width="6" />
+  <circle cx="416" cy="276" r="12" fill="#10b981" stroke="#ecfdf5" stroke-width="5" />
+</svg>
