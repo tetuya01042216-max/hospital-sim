@@ -1201,6 +1201,16 @@ button:disabled {
   background: #075985;
 }
 
+.btn-danger-sm {
+  background: var(--danger);
+  color: #ffffff;
+  border: 1px solid var(--danger);
+}
+
+.btn-danger-sm:hover:not(:disabled) {
+  background: #991b1b;
+}
+
 .btn-outline {
   background: #ffffff;
   color: var(--text-main);
@@ -4132,4 +4142,275 @@ button:disabled {
 
 .feedback-ext-ic {
   opacity: 0.65;
+}
+
+/* ==========================================================================
+   Ver 2.0：院内役員（事務長・看護部長）ステータスストリップ＆イベントUI
+   ========================================================================== */
+.exec-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.exec-card {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid var(--border-mid);
+  border-left: 3px solid #0284c7;
+  border-radius: 7px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.exec-card:hover {
+  background: #f8fafc;
+}
+
+.exec-card.is-nursing {
+  border-left-color: #059669;
+}
+
+.exec-card.status-warning {
+  border-color: var(--warn-border);
+  border-left-color: #d97706;
+  background: #fffdf5;
+}
+
+.exec-card.status-rampage {
+  border-color: var(--danger-border);
+  border-left-color: #dc2626;
+  background: #fff5f5;
+}
+
+.exec-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.exec-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.exec-icon-box {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: #0f172a;
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.exec-card.is-nursing .exec-icon-box {
+  background: #065f46;
+}
+
+.exec-card.status-warning .exec-icon-box {
+  background: #b45309;
+}
+
+.exec-card.status-rampage .exec-icon-box {
+  background: #991b1b;
+}
+
+.exec-role {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+}
+
+.exec-state-pill {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--bg-subtle);
+  color: var(--text-sub);
+  border: 1px solid var(--border-light);
+}
+
+.exec-state-pill.status-normal {
+  background: #ecfdf5;
+  color: #065f46;
+  border-color: #a7f3d0;
+}
+
+.exec-state-pill.status-warning {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: var(--warn-border);
+}
+
+.exec-state-pill.status-rampage {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: var(--danger-border);
+}
+
+.exec-gauge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exec-bar-track {
+  flex: 1;
+  height: 5px;
+  background: #e2e8f0;
+  border-radius: 3px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.exec-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: #059669;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.exec-bar-fill.status-warning {
+  background: #d97706;
+}
+
+.exec-bar-fill.status-rampage {
+  background: #dc2626;
+}
+
+.exec-loyalty-num {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.exec-quote {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 役員対立二択モーダル＆予兆・暴走ポップアップ */
+.exec-conflict-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.exec-conflict-vs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.exec-alert-hero {
+  border-radius: 8px;
+  padding: 12px;
+  border: 1.5px solid var(--warn-border);
+  background: var(--warn-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.exec-alert-hero.is-rampage {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+
+.exec-alert-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.exec-alert-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.exec-alert-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #d97706;
+  color: #ffffff;
+}
+
+.exec-alert-hero.is-rampage .exec-alert-badge {
+  background: #dc2626;
+}
+
+.exec-alert-speech {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.85);
+  border-left: 3px solid #d97706;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.5;
+}
+
+.exec-alert-hero.is-rampage .exec-alert-speech {
+  border-left-color: #dc2626;
+}
+
+.exec-alert-effects {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-main);
+}
+
+@media (max-width: 385px) {
+  .exec-strip {
+    gap: 5px;
+  }
+
+  .exec-card {
+    padding: 6px 7px;
+  }
+
+  .exec-role {
+    font-size: 11px;
+  }
+
+  .exec-quote {
+    font-size: 10px;
+  }
 }

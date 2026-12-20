@@ -6,8 +6,51 @@
   'use strict';
 
   const STORAGE_KEY = 'hospital_sim_mvp_v1';
-  const SCHEMA_VERSION = 4;
+  const SCHEMA_VERSION = 5;
   const MAX_BEDS = 500;
+
+  // Ver 2.0：院内役員（事務長・看護部長）定義
+  const EXECUTIVES_DEF = {
+    admin: {
+      id: 'admin',
+      role: '事務長',
+      focus: '利益・キャッシュ重視',
+      icon: 'ic-briefcase',
+      normalBuffText: '通常運営・外注経費 -5%',
+      warningBuffText: '通常運営・外注経費 -2%（効果低下）',
+      rampageBuffText: 'バフ停止（独断経費カット警戒）',
+      downTriggers: '赤字継続・過剰投資・借入への過度な依存',
+      upTriggers: '営業黒字の継続・借入の繰上返済・堅実な資金繰り',
+      quotes: {
+        normalHigh: '資金繰りは健全です。経費圧縮を継続します。',
+        normal: '外注費の精査で固定費を5%抑えています。',
+        warning: '赤字や借入過多が限界です。支出を見直してください。',
+        rampage: 'このままでは破綻します。私が独断で経費を切ります。'
+      },
+      warningSpeech: '「院長、このままの収支と資金繰りでは病院が立ち行きません。投資と借入を絞らなければ、事務長権限で強硬な経費削減に踏み切らざるを得ません。」',
+      rampageSpeech: '「申し訳ありませんが院長のご決裁は待てません。資金防衛のため、今月から外注費・残業代・福利予算を独断で一斉カットしました。」'
+    },
+    nursing: {
+      id: 'nursing',
+      role: '看護部長',
+      focus: '現場・看護配置重視',
+      icon: 'ic-medical-cross',
+      normalBuffText: '月末の突発離職率 -20%',
+      warningBuffText: '離職抑制効果 停止（現場動揺）',
+      rampageBuffText: '現場不信（突発離職率 +15%）',
+      downTriggers: '看護配置ギリギリ運用・退職勧奨・人員不足での増床・高疲労',
+      upTriggers: '福利厚生の実施・看護余裕+3名以上＆低疲労維持・現場改善決裁',
+      quotes: {
+        normalHigh: '病棟の連携は万全です。定着支援を続けます。',
+        normal: 'シフト調整で突発離職リスクを20%抑えています。',
+        warning: '病棟が限界です。配置余裕と休息をください。',
+        rampage: 'これ以上は現場を守れません。看護部判断で動きます。'
+      },
+      warningSpeech: '「院長、病棟はすでに限界を超えています。人員不足のまま稼働や増床を押し進められるなら、看護部として安全確保の独自措置を取らざるを得ません。」',
+      rampageSpeechCap: '「医療事故を防ぐため、看護部の独断で今後2ヶ月間の新規入院受入を72%上限に制限しました。売上より患者と職員の命が先です。」',
+      rampageSpeechAgency: '「人員不足で基準割れ寸前だったため、看護部判断で高額人材紹介会社へ緊急発注し即戦力看護師2名を手配しました。費用は経理へ回しています。」'
+    }
+  };
 
   // 開設主体モード定義（STEP 3 Part B：民間医療法人 vs 公立病院）
   const HOSPITAL_MODES = {
@@ -727,6 +770,18 @@
       publicExtraSubsidy: 0,        // 公立：政策医療による年間追加繰入金
       realProfitYears: 0,           // 公立：繰入金なし実質黒字の達成年数
       pendingQueue: [],             // 公立：公募・議会承認待ち案件キュー
+      // Ver 2.0 フィールド（院内役員システム）
+      executives: {
+        admin: { loyalty: 70, status: 'normal', warned: false, rampageCooldown: 0, lastReason: '就任直後・協調体制' },
+        nursing: { loyalty: 70, status: 'normal', warned: false, rampageCooldown: 0, lastReason: '就任直後・協調体制' }
+      },
+      deficitStreak: 0,
+      monthlyExecFlags: {
+        understaffedExpand: false,
+        harshCutCount: 0,
+        welfareBoosted: false,
+        repayBoosted: false
+      },
       chronicle: [
         {
           turn: 1,
@@ -879,6 +934,11 @@
       title: '地域信頼度・不採算コスト・繰入金（公立モード）',
       meaning: '議会および地域住民からの信任度（初期50・20以下で議会解任）です。公立直営は不採算義務コスト（月6万/床＋救急待機費）により構造赤字となり、赤字月は信頼度が低下します。',
       tip: '3月の自治体繰入金は赤字時に「基礎1,000万＋赤字額の70%（上限3,000万）」を補填、実質黒字時は基礎1,000万のみ支給されます。実質黒字達成で信頼度+10＆議会承認1ヶ月短縮、独法化で不採算コスト半減＆ラグ解消が可能です。'
+    },
+    executives: {
+      title: '院内役員（事務長・看護部長）と忠誠度',
+      meaning: '利益と資金繰りを守る「事務長」と、現場と看護配置を守る「看護部長」の2名の固定役員です。通常時（忠誠度31以上）は事務長が通常経費-5%、看護部長が突発離職率-20%の常時バフをもたらします。',
+      tip: '忠誠度30以下で「予兆（警告）」、10以下で独断の「暴走イベント」が発生します。財務重視と現場重視のバランスを取り、二択の対立決裁でも片方の不満が溜まりすぎないよう配分してください。'
     }
   };
 
@@ -905,7 +965,11 @@
     pub_assembly_grill: '【市議会・決算特別委員会】公立病院は税金（繰入金）が投入されるため、赤字や運営体制について議会で厳しい説明責任を問われます。地域信頼度に直結する局面です。',
     pub_mayor_pediatric: '【政策医療（小児・周産期）】民間病院では不採算で維持しにくい地域必須の診療科です。引き受ければ議会・住民の信頼と繰入金が増えますが現場負荷が高まります。',
     pub_indep_corp: '【地方独立行政法人化（独法化）】自治体直営から独立行政法人へ移行する抜本改革です。移行負荷はありますが、採用・投資のタイムラグ解消と人件費柔軟化が一挙に実現します。',
-    pub_special_bond: '【地方企業債（特別起債枠）】自治体の信用力で発行する超低利の長期資金です。民間融資より大幅に低い金利で運転・投資資金を確保できます。'
+    pub_special_bond: '【地方企業債（特別起債枠）】自治体の信用力で発行する超低利の長期資金です。民間融資より大幅に低い金利で運転・投資資金を確保できます。',
+    exec_conflict_night_budget: '【役員対立：夜勤応援 vs 予算凍結】事務長は人件・外注費の膨張を警戒し、看護部長は夜勤疲弊による離職ドミノを懸念しています。選んだ側の忠誠度が上がり、反対側は低下します。',
+    exec_conflict_bed_policy: '【役員対立：繁忙期フル稼働 vs 病棟休息】稼働を上げれば短期収益は伸びますが現場の疲労が跳ね上がります。両役員の現在の忠誠度と疲労水準を見比べて判断してください。',
+    exec_conflict_equip_spend: '【役員対立：看護支援機器更新 vs 延命修理】省力化機器の一括更新は現金流出が大きい反面、看護現場の業務負荷と医療安全を大きく改善します。',
+    exec_conflict_nurse_agency: '【役員対立：紹介会社緊急補充 vs 内部やりくり】割高な紹介手数料を払って即戦力を入れるか、現金を守って現場に踏ん張ってもらうかの経営判断です。'
   };
 
   // ==========================================================================
@@ -1172,7 +1236,8 @@
       alosBonus: 0,
       fatigueBonus: 0,
       monthlyCost: 0,
-      revenueBonus: 0
+      revenueBonus: 0,
+      maxOccCap: 1.0
     };
     const buffs = Array.isArray(s.tempBuffs) ? s.tempBuffs : [];
     for (const b of buffs) {
@@ -1182,8 +1247,55 @@
       totals.fatigueBonus += b.fatigueBonus || 0;
       totals.monthlyCost += b.monthlyCost || 0;
       totals.revenueBonus += b.revenueBonus || 0;
+      if (typeof b.maxOccCap === 'number' && b.maxOccCap > 0) {
+        totals.maxOccCap = Math.min(totals.maxOccCap, b.maxOccCap);
+      }
     }
     return totals;
+  }
+
+  function getExecutiveStatus(loyalty) {
+    const val = clamp(Math.round(Number(loyalty) || 0), 0, 100);
+    if (val <= 10) return 'rampage';
+    if (val <= 30) return 'warning';
+    return 'normal';
+  }
+
+  function ensureExecutivesState(s) {
+    if (!s.executives || typeof s.executives !== 'object') {
+      s.executives = {
+        admin: { loyalty: 70, status: 'normal', warned: false, rampageCooldown: 0, lastReason: '協調体制' },
+        nursing: { loyalty: 70, status: 'normal', warned: false, rampageCooldown: 0, lastReason: '協調体制' }
+      };
+    }
+    for (const key of ['admin', 'nursing']) {
+      if (!s.executives[key] || typeof s.executives[key] !== 'object') {
+        s.executives[key] = { loyalty: 70, status: 'normal', warned: false, rampageCooldown: 0, lastReason: '協調体制' };
+      }
+      const ex = s.executives[key];
+      ex.loyalty = clamp(Math.round(toFiniteNum(ex.loyalty, 70)), 0, 100);
+      ex.status = getExecutiveStatus(ex.loyalty);
+      ex.warned = Boolean(ex.warned);
+      ex.rampageCooldown = Math.max(0, Math.floor(toFiniteNum(ex.rampageCooldown, 0)));
+      if (typeof ex.lastReason !== 'string') ex.lastReason = '協調体制';
+    }
+    return s.executives;
+  }
+
+  function getExecutiveMods(s) {
+    const execs = ensureExecutivesState(s);
+    const aSt = execs.admin.status;
+    const nSt = execs.nursing.status;
+    return {
+      adminLoyalty: execs.admin.loyalty,
+      adminStatus: aSt,
+      nursingLoyalty: execs.nursing.loyalty,
+      nursingStatus: nSt,
+      // 事務長バフ：通常時 通常経費 -5% / 予兆 -2% / 暴走 0%
+      adminExpenseDiscountRate: aSt === 'normal' ? 0.05 : aSt === 'warning' ? 0.02 : 0,
+      // 看護部長バフ：通常時 突発離職率 -20% / 予兆 0% / 暴走 +15%
+      nursingTurnoverMult: nSt === 'normal' ? 0.80 : nSt === 'warning' ? 1.00 : 1.15
+    };
   }
 
   function getRegion(s) {
@@ -1501,7 +1613,7 @@
         const maxPatients = Math.max(0, scaledPotential * competitiveness * compFactor);
 
         const domDemandRate = beds > 0 ? clamp(maxPatients / beds, 0.15, 0.98) : 0;
-        const domActualRate = beds > 0 ? clamp(Math.min(policy.targetRate, domDemandRate, doctorLimit), 0.15, 0.98) : 0;
+        const domActualRate = beds > 0 ? clamp(Math.min(policy.targetRate, domDemandRate, doctorLimit, temp.maxOccCap), 0.15, 0.98) : 0;
         const domAvgPatients = beds * domActualRate;
 
         unitPatients[domId] = domAvgPatients;
@@ -1544,7 +1656,7 @@
         const maxPatients = Math.max(0, scaledPotential * competitiveness * compFactor + internalTransferDemand);
 
         const domDemandRate = beds > 0 ? clamp(maxPatients / beds, 0.15, 0.98) : 0;
-        const domActualRate = beds > 0 ? clamp(Math.min(policy.targetRate, domDemandRate, doctorLimit), 0.15, 0.98) : 0;
+        const domActualRate = beds > 0 ? clamp(Math.min(policy.targetRate, domDemandRate, doctorLimit, temp.maxOccCap), 0.15, 0.98) : 0;
         const domAvgPatients = beds * domActualRate;
 
         unitPatients.community = domAvgPatients;
@@ -1738,11 +1850,17 @@
       totalBeds < 300 ? Math.round((totalBeds - 90) * 3.0) :
       Math.round(630 + (totalBeds - 290) * 4.5);
 
-    // 公立病院モード：政策医療・不採算義務コスト（独法化前は病床×6万＋救急待機180万、独法化後は半減）
+    // 公立病院モード：政策医療・不採算義務コスト（独法化前は病床×6万＋救急待機110万、独法化後は半減）
     const publicPolicyCost = getPublicPolicyCost(s, totalBeds);
 
+    // Ver 2.0：事務長バフ（通常時：通常運営・外注経費を -5% 圧縮、予兆時 -2%、暴走時 0%）
+    const execMods = getExecutiveMods(s);
+    const regularOperatingFixed =
+      totalBeds * 12 + 250 + 100 + facilityMaint + softMaint + unitMaint + govMaint + tertiaryMaint + overheadCost;
+    const adminExpenseSaving = Math.round(regularOperatingFixed * execMods.adminExpenseDiscountRate);
+
     const bedAndFixedCost =
-      totalBeds * 12 + 250 + 100 + facilityMaint + softMaint + unitMaint + govMaint + tertiaryMaint + overheadCost + publicPolicyCost + temp.monthlyCost;
+      regularOperatingFixed - adminExpenseSaving + publicPolicyCost + temp.monthlyCost;
 
     const operatingExpense = payroll + materialCost + bedAndFixedCost;
     const operatingProfit = totalRevenue - operatingExpense;
@@ -1835,6 +1953,9 @@
       supportHospitalQualified,
       overheadCost,
       publicPolicyCost,
+      execMods,
+      adminExpenseSaving,
+      execOccCap: temp.maxOccCap,
       salaryMult,
       doctorUnitSalary,
       nurseUnitSalary,
@@ -2078,6 +2199,37 @@
     hireStaff('nurse', need);
   }
 
+  function adjustExecutiveLoyalty(execId, delta, reason) {
+    const execs = ensureExecutivesState(state);
+    const ex = execs[execId];
+    if (!ex) return;
+    ex.loyalty = clamp(Math.round(ex.loyalty + delta), 0, 100);
+    ex.status = getExecutiveStatus(ex.loyalty);
+    if (ex.loyalty >= 35) ex.warned = false;
+    if (reason) ex.lastReason = reason;
+  }
+
+  function checkUnderstaffedExpansionTrigger(addBeds) {
+    const proj = calculateMonthProjection(state);
+    const units = Object.assign({}, proj.units);
+    units.general += Math.round(addBeds / 10);
+    const rate = Math.max(0.75, proj.actualRate);
+    const nextPatients = {
+      general: units.general * 10 * rate,
+      ortho: units.ortho * 10 * rate,
+      stroke: units.stroke * 10 * rate,
+      community: units.community * 10 * rate
+    };
+    const ratio = proj.tier && proj.tier.ratio ? proj.tier.ratio : 10;
+    const reqAfter = requiredNursesForUnits(nextPatients, ratio, Boolean(state.tertiaryErActive));
+    if (state.staff.nurse < reqAfter) {
+      if (!state.monthlyExecFlags) state.monthlyExecFlags = { understaffedExpand: false, harshCutCount: 0, welfareBoosted: false, repayBoosted: false };
+      state.monthlyExecFlags.understaffedExpand = true;
+      adjustExecutiveLoyalty('nursing', -8, '人員不足のまま増床');
+      addLog('warn', `【看護部長不満】看護師不足のまま増床（必要約${reqAfter}名に対し現在${state.staff.nurse}名）したため、看護部長の忠誠度が低下しました（-8）。`);
+    }
+  }
+
   function dismissStaff(roleKey) {
     if (state.isGameOver) return;
     if (isPublicMode(state) && !state.publicIndepCorp) {
@@ -2104,7 +2256,10 @@
     }
     state.fatigue = clamp(state.fatigue + 5, 0, 100);
     state.quality = clamp(state.quality - 2, 0, 100);
-    addLog('warn', `${def.name}を1名退職勧奨しました（退職金 ${formatManYen(severance)}・疲労+5・医療の質-2）。`);
+    if (!state.monthlyExecFlags) state.monthlyExecFlags = { understaffedExpand: false, harshCutCount: 0, welfareBoosted: false, repayBoosted: false };
+    state.monthlyExecFlags.harshCutCount += 1;
+    adjustExecutiveLoyalty('nursing', -6, '退職勧奨の強行');
+    addLog('warn', `${def.name}を1名退職勧奨しました（退職金 ${formatManYen(severance)}・疲労+5・医療の質-2・看護部長忠誠-6）。`);
     saveState();
     renderAll();
     showToast(`${def.name}を1名削減（退職金 -${formatMan(severance)}）`);
@@ -2126,7 +2281,10 @@
     state.welfareUsedThisMonth = true;
     state.fatigue = clamp(state.fatigue - 18, 0, 100);
     state.quality = clamp(state.quality + 1, 0, 100);
-    addLog('good', `スタッフ慰労・福利厚生を実施（費用 ${formatManYen(cost)}・疲労度-18pt・医療の質+1）。`);
+    if (!state.monthlyExecFlags) state.monthlyExecFlags = { understaffedExpand: false, harshCutCount: 0, welfareBoosted: false, repayBoosted: false };
+    state.monthlyExecFlags.welfareBoosted = true;
+    adjustExecutiveLoyalty('nursing', 5, '福利厚生による現場ケア');
+    addLog('good', `スタッフ慰労・福利厚生を実施（費用 ${formatManYen(cost)}・疲労度-18pt・医療の質+1・看護部長忠誠+5）。`);
     saveState();
     renderAll();
     showToast(`福利厚生を実施（疲労度 -18pt）`);
@@ -2199,6 +2357,7 @@
     }
     state.cash -= cost;
     state.monthlySpotSpend += cost;
+    checkUnderstaffedExpansionTrigger(10);
     if (hasPendingLag(state)) {
       const m = getApprovalMonths(state);
       enqueuePendingItem({ kind: 'expand10', addBeds: 10, label: '病棟増床（+10床）議会承認', monthsLeft: m });
@@ -2238,6 +2397,7 @@
     }
     state.cash -= cost;
     state.monthlySpotSpend += cost;
+    checkUnderstaffedExpansionTrigger(addBeds);
     if (hasPendingLag(state)) {
       const m = getApprovalMonths(state);
       enqueuePendingItem({ kind: 'wing50', addBeds, label: `新病棟建設（+${addBeds}床）議会承認`, monthsLeft: m });
@@ -2638,7 +2798,10 @@
     state.loans = state.loans.filter((l) => l.remaining > 0);
     state.cash -= repayAmt;
     state.monthlyLoanRepayExtra += repayAmt;
-    addLog('info', `借入金 ${formatManYen(repayAmt)} を繰上返済しました。`);
+    if (!state.monthlyExecFlags) state.monthlyExecFlags = { understaffedExpand: false, harshCutCount: 0, welfareBoosted: false, repayBoosted: false };
+    state.monthlyExecFlags.repayBoosted = true;
+    adjustExecutiveLoyalty('admin', 4, '借入金の繰上返済');
+    addLog('info', `借入金 ${formatManYen(repayAmt)} を繰上返済しました（事務長忠誠+4）。`);
     saveState();
     renderAll();
     showToast(`借入金を ${formatMan(repayAmt)} 繰上返済`);
@@ -3739,6 +3902,203 @@
           }
         }
       ]
+    },
+    // ========================================================================
+    // Ver 2.0：事務長 vs 看護部長 意見対立（二者択一）イベント 4種
+    // ========================================================================
+    {
+      id: 'exec_conflict_night_budget',
+      code: 'RINGI-E1',
+      isExecutiveConflict: true,
+      dept: '事務長 vs 看護部長',
+      title: '夜勤応援手当・残業予算の執行方針',
+      desc: '病棟の夜勤負荷が高まる中、事務長は「残業・夜勤外注費の凍結によるキャッシュ防衛」を、看護部長は「夜勤応援手当の臨時支給による離職防止」を強く主張し、両者の意見が真っ向から対立しています。',
+      isAvailable: (s) => s.turn >= 4,
+      options: [
+        {
+          code: '案A（事務長案）',
+          label: '残業・夜勤応援予算を凍結し現金を守る',
+          cost: 0,
+          tags: [
+            { type: 'pro', text: '即時：経費節減 +120万円' },
+            { type: 'pro', text: '事務長 忠誠 +10' },
+            { type: 'con', text: '看護部長 忠誠 -10' },
+            { type: 'con', text: '即時：疲労度 +6' }
+          ],
+          apply: (s) => {
+            s.cash += 120;
+            s.fatigue = clamp(s.fatigue + 6, 0, 100);
+            adjustExecutiveLoyalty('admin', 10, '夜勤予算凍結の事務長案を採用');
+            adjustExecutiveLoyalty('nursing', -10, '夜勤応援予算の凍結に反発');
+            return '事務長案を採用し夜勤・残業予算を凍結（現金 +120万 / 疲労 +6 / 事務長 +10・看護部長 -10）。';
+          }
+        },
+        {
+          code: '案B（看護部長案）',
+          label: '臨時夜勤応援手当を支給し現場を労う',
+          cost: 150,
+          tags: [
+            { type: 'pro', text: '即時：疲労度 -10・医療の質 +1' },
+            { type: 'pro', text: '看護部長 忠誠 +10' },
+            { type: 'con', text: '即時：手当支給 150万円' },
+            { type: 'con', text: '事務長 忠誠 -10' }
+          ],
+          apply: (s) => {
+            s.fatigue = clamp(s.fatigue - 10, 0, 100);
+            s.quality = clamp(s.quality + 1, 0, 100);
+            adjustExecutiveLoyalty('nursing', 10, '夜勤応援手当の看護部長案を採用');
+            adjustExecutiveLoyalty('admin', -10, '臨時手当の予算超過に懸念');
+            return '看護部長案を採用し臨時夜勤応援手当を支給（費用 150万 / 疲労 -10・質 +1 / 看護部長 +10・事務長 -10）。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'exec_conflict_bed_policy',
+      code: 'RINGI-E2',
+      isExecutiveConflict: true,
+      dept: '事務長 vs 看護部長',
+      title: '繁忙期の新規入院受入と病棟リフレッシュ方針',
+      desc: '地域の入院需要が高まる繁忙期を迎えました。事務長は「救急・紹介の積極受入で増収を狙うべき」と主張し、看護部長は「計画的な病棟休息を入れなければ現場が崩壊する」と真っ向から反対しています。',
+      isAvailable: (s) => s.turn >= 4,
+      options: [
+        {
+          code: '案A（事務長案）',
+          label: '繁忙期の積極受入で売上最大化を優先する',
+          cost: 0,
+          tags: [
+            { type: 'pro', text: '2ヶ月間：収益 +150万/月・集患 +5%' },
+            { type: 'pro', text: '事務長 忠誠 +10' },
+            { type: 'con', text: '看護部長 忠誠 -10' },
+            { type: 'con', text: '即時：疲労度 +7' }
+          ],
+          apply: (s) => {
+            s.tempBuffs.push({
+              id: 'exec_busy_push',
+              name: '繁忙期・積極受入強化',
+              monthsLeft: 2,
+              demandBonus: 0.05,
+              revenueBonus: 150
+            });
+            s.fatigue = clamp(s.fatigue + 7, 0, 100);
+            adjustExecutiveLoyalty('admin', 10, '繁忙期増収の事務長案を採用');
+            adjustExecutiveLoyalty('nursing', -10, '繁忙期の無理な受入強化に反発');
+            return '事務長案を採用し繁忙期の積極受入を実施（2ヶ月間 収益+150万・集患+5% / 疲労 +7 / 事務長 +10・看護部長 -10）。';
+          }
+        },
+        {
+          code: '案B（看護部長案）',
+          label: '病棟リフレッシュ休暇と安全点検を優先する',
+          cost: 100,
+          tags: [
+            { type: 'pro', text: '即時：疲労度 -12・医療の質 +2' },
+            { type: 'pro', text: '看護部長 忠誠 +10' },
+            { type: 'con', text: '即時：代替調整費 100万円' },
+            { type: 'con', text: '事務長 忠誠 -10' }
+          ],
+          apply: (s) => {
+            s.fatigue = clamp(s.fatigue - 12, 0, 100);
+            s.quality = clamp(s.quality + 2, 0, 100);
+            adjustExecutiveLoyalty('nursing', 10, '病棟休息優先の看護部長案を採用');
+            adjustExecutiveLoyalty('admin', -10, '繁忙期の機会損失と出費に不満');
+            return '看護部長案を採用し病棟リフレッシュ休暇を実施（費用 100万 / 疲労 -12・質 +2 / 看護部長 +10・事務長 -10）。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'exec_conflict_equip_spend',
+      code: 'RINGI-E3',
+      isExecutiveConflict: true,
+      dept: '事務長 vs 看護部長',
+      title: '老朽化した病棟看護支援機器の更新判断',
+      desc: 'ナースコール連動端末や移乗支援機器の老朽化が進んでいます。看護部長は「省力化機器の一括更新で現場負担と事故リスクを減らすべき」と訴え、事務長は「既存機器の延命運用でキャッシュを温存すべき」と主張しています。',
+      isAvailable: (s) => s.turn >= 5 && !s.completedDecisions.exec_conflict_equip_spend,
+      options: [
+        {
+          code: '案A（事務長案）',
+          label: '応急保守で延命しキャッシュを温存する',
+          cost: 0,
+          tags: [
+            { type: 'pro', text: '即時支出 0円（資金温存）' },
+            { type: 'pro', text: '事務長 忠誠 +10' },
+            { type: 'con', text: '看護部長 忠誠 -10' },
+            { type: 'con', text: '即時：疲労 +5・医療の質 -2' }
+          ],
+          apply: (s) => {
+            s.fatigue = clamp(s.fatigue + 5, 0, 100);
+            s.quality = clamp(s.quality - 2, 0, 100);
+            adjustExecutiveLoyalty('admin', 10, '機器延命の事務長案を採用');
+            adjustExecutiveLoyalty('nursing', -10, '老朽機器の更新見送りに失望');
+            return '事務長案を採用し既存機器を延命運用（支出0円 / 疲労 +5・質 -2 / 事務長 +10・看護部長 -10）。';
+          }
+        },
+        {
+          code: '案B（看護部長案）',
+          label: '省力化看護支援機器を一括更新する',
+          cost: 350,
+          tags: [
+            { type: 'pro', text: '永続：月次疲労 -1・即時 質 +3' },
+            { type: 'pro', text: '看護部長 忠誠 +10' },
+            { type: 'con', text: '即時：更新費 350万円' },
+            { type: 'con', text: '事務長 忠誠 -10' }
+          ],
+          apply: (s) => {
+            s.decisionMods.fatigueMonthlyDelta -= 1;
+            s.quality = clamp(s.quality + 3, 0, 100);
+            s.completedDecisions.exec_conflict_equip_spend = true;
+            adjustExecutiveLoyalty('nursing', 10, '省力化機器更新の看護部長案を採用');
+            adjustExecutiveLoyalty('admin', -10, '予定外の設備投資に難色');
+            return '看護部長案を採用し省力化看護支援機器を一括更新（費用 350万 / 永続月次疲労 -1・質 +3 / 看護部長 +10・事務長 -10）。';
+          }
+        }
+      ]
+    },
+    {
+      id: 'exec_conflict_nurse_agency',
+      code: 'RINGI-E4',
+      isExecutiveConflict: true,
+      dept: '事務長 vs 看護部長',
+      title: '急な欠員リスクに対する看護師緊急補充',
+      desc: '病棟シフトの余裕が薄くなる中、看護部長は「高額な紹介会社を使ってでも即戦力看護師2名を緊急補充すべき」と要請。事務長は「割高な紹介手数料は利益を食うため内部シフトで乗り切るべき」と対立しています。',
+      isAvailable: (s) => s.turn >= 5,
+      options: [
+        {
+          code: '案A（事務長案）',
+          label: '紹介会社を使わず内部シフトで乗り切る',
+          cost: 0,
+          tags: [
+            { type: 'pro', text: '紹介手数料 0円（固定費増なし）' },
+            { type: 'pro', text: '事務長 忠誠 +10' },
+            { type: 'con', text: '看護部長 忠誠 -10' },
+            { type: 'con', text: '即時：現場負荷 疲労 +8' }
+          ],
+          apply: (s) => {
+            s.fatigue = clamp(s.fatigue + 8, 0, 100);
+            adjustExecutiveLoyalty('admin', 10, '高額紹介回避の事務長案を採用');
+            adjustExecutiveLoyalty('nursing', -10, '欠員補充見送りに強い不満');
+            return '事務長案を採用し紹介会社発注を見送り（支出0円 / 疲労 +8 / 事務長 +10・看護部長 -10）。';
+          }
+        },
+        {
+          code: '案B（看護部長案）',
+          label: '高額紹介会社で即戦力看護師2名を即時補充',
+          cost: 240,
+          tags: [
+            { type: 'pro', text: '即時：看護師 +2名（公募待ちなし）' },
+            { type: 'pro', text: '即時：疲労度 -5・看護部長 忠誠 +10' },
+            { type: 'con', text: '即時：紹介料 240万円' },
+            { type: 'con', text: '事務長 忠誠 -10' }
+          ],
+          apply: (s) => {
+            s.staff.nurse += 2;
+            s.fatigue = clamp(s.fatigue - 5, 0, 100);
+            adjustExecutiveLoyalty('nursing', 10, '即戦力補充の看護部長案を採用');
+            adjustExecutiveLoyalty('admin', -10, '高額紹介手数料の支出に反発');
+            return '看護部長案を採用し即戦力看護師2名を即時補充（費用 240万 / 看護師 +2・疲労 -5 / 看護部長 +10・事務長 -10）。';
+          }
+        }
+      ]
     }
   ];
 
@@ -3750,10 +4110,23 @@
         (!ev.isAvailable || ev.isAvailable(s))
     );
     if (candidates.length === 0) return null;
-    // 公立モードで独法化が未完了かつ条件達成時は出現確率を少し優遇（25%優先）
+    // 公立モードで独法化が未完了かつ条件達成時は出現確率を少し優遇（28%優先）
     if (isPublicMode(s) && !s.publicIndepCorp) {
       const indepEv = candidates.find((c) => c.id === 'pub_indep_corp');
       if (indepEv && Math.random() < 0.28) return indepEv;
+    }
+    // Ver 2.0：事務長 vs 看護部長の意見対立（二択）を適度に差し込む（連続は回避）
+    const wasConflict = typeof s.lastDecisionId === 'string' && s.lastDecisionId.startsWith('exec_conflict_');
+    if (s.turn >= 4 && !wasConflict) {
+      const conflicts = candidates.filter((c) => c.isExecutiveConflict);
+      if (conflicts.length > 0) {
+        const execs = ensureExecutivesState(s);
+        const tense = execs.admin.status !== 'normal' || execs.nursing.status !== 'normal';
+        const chance = tense ? 0.32 : 0.22;
+        if (Math.random() < chance) {
+          return conflicts[Math.floor(Math.random() * conflicts.length)];
+        }
+      }
     }
     return candidates[Math.floor(Math.random() * candidates.length)];
   }
@@ -3843,6 +4216,14 @@
         text: `現在の地域信頼度は ${trust}pt です（20以下で議会解任）。年度実質収支（${formatMan(proj.projectedFyRealProfit, true)}）と信頼度のバランスを意識してご判断ください。`
       };
     }
+    if (ev.isExecutiveConflict) {
+      const execs = ensureExecutivesState(s);
+      const lowExec = execs.admin.loyalty <= 35 || execs.nursing.loyalty <= 35;
+      return {
+        cls: lowExec ? 'is-danger' : 'is-warn',
+        text: `現在の忠誠度は「事務長 ${execs.admin.loyalty} / 看護部長 ${execs.nursing.loyalty}」です。採用しなかった側の忠誠度が-10されるため、30以下（予兆）や10以下（暴走）に近い役員への配慮をご検討ください。`
+      };
+    }
     if (proj.projectedEndCash < 1200 && hasPaidOption) {
       return {
         cls: 'is-warn',
@@ -3883,9 +4264,21 @@
       })
       .join('');
 
+    const conflictBannerHtml = ev.isExecutiveConflict
+      ? `
+      <div class="exec-conflict-banner">
+        <span class="exec-conflict-vs">
+          <svg class="ic ic-xs"><use href="#ic-zap"></use></svg>
+          <span>役員意見対立（二者択一）</span>
+        </span>
+        <span class="num">事務長 ${ensureExecutivesState(state).admin.loyalty} vs 看護部長 ${ensureExecutivesState(state).nursing.loyalty}</span>
+      </div>`
+      : '';
+
     const bodyHtml = `
+      ${conflictBannerHtml}
       <div class="decision-meta">
-        <span class="decision-code num">${ev.code} // ${currentLabel} 経営決裁</span>
+        <span class="decision-code num">${ev.code} // ${currentLabel} ${ev.isExecutiveConflict ? '役員対立決裁' : '経営決裁'}</span>
         <span class="decision-dept">${ev.dept}</span>
       </div>
       <div class="decision-header-box">
@@ -3899,7 +4292,7 @@
       <div class="decision-advisor-box">
         <div class="decision-advisor-head">
           <svg class="ic ic-xs"><use href="#ic-briefcase"></use></svg>
-          <span>経営参謀（事務長）からの補足</span>
+          <span>経営企画室 参謀からの補足</span>
         </div>
         <p class="decision-advisor-term">${glossaryText}</p>
         <p class="decision-advisor-note ${dynamicNote.cls} num">${dynamicNote.text}</p>
@@ -3914,7 +4307,7 @@
     `;
 
     openModal({
-      title: '経営決裁（稟議承認）',
+      title: ev.isExecutiveConflict ? '役員意見対立（二者択一決裁）' : '経営決裁（稟議承認）',
       bodyHtml,
       footerHtml: `<span style="font-size:11px;color:#64748b;width:100%;text-align:center;">いずれかの対応案をタップして決裁し、当月決算を実行します</span>`,
       lockClose: true
@@ -3943,6 +4336,253 @@
         summaryText
       });
     });
+  }
+
+  // ==========================================================================
+  // Ver 2.0：院内役員（事務長・看護部長）月次忠誠度更新・予兆・暴走処理
+  // ==========================================================================
+  function processMonthlyExecutives(proj, monthEvents, currentLabel) {
+    const execs = ensureExecutivesState(state);
+    const alerts = [];
+    let extraInflow = 0;
+    let extraOutflow = 0;
+
+    // 連続赤字カウント更新
+    if (proj.operatingProfit < 0) {
+      state.deficitStreak = (Number(state.deficitStreak) || 0) + 1;
+    } else {
+      state.deficitStreak = 0;
+    }
+
+    // 暴走クールダウン減算
+    for (const key of ['admin', 'nursing']) {
+      if (execs[key].rampageCooldown > 0) {
+        execs[key].rampageCooldown = Math.max(0, execs[key].rampageCooldown - 1);
+      }
+    }
+
+    const hasVpBridge = Boolean(state.govInvestments && state.govInvestments.vp_nursing_director);
+    const softenPenalty = (delta) => {
+      if (delta >= 0 || !hasVpBridge) return delta;
+      return Math.min(-1, Math.round(delta * 0.8));
+    };
+
+    // 1) 事務長の月次忠誠度評価（利益・キャッシュ・借入規律）
+    let adminDelta = 0;
+    const adminReasons = [];
+    if (state.deficitStreak >= 2) {
+      adminDelta -= 7;
+      adminReasons.push(`${state.deficitStreak}ヶ月連続の営業赤字`);
+    } else if (proj.operatingProfit < 0) {
+      adminDelta -= 2;
+      adminReasons.push('単月営業赤字');
+    }
+
+    if (state.monthlySpotSpend >= 1500 && state.cash < 1000) {
+      adminDelta -= 6;
+      adminReasons.push('現金薄での大型投資');
+    } else if (state.cash < 500) {
+      adminDelta -= 3;
+      adminReasons.push('手元現金の急減');
+    }
+
+    const loanBal = getLoanBalance(state);
+    const loanLim = getLoanLimit(state);
+    const heavyDebt = (loanLim > 0 && loanBal >= loanLim * 0.70) || (!isPublicMode(state) && (proj.bankRating.grade === 'C' || proj.bankRating.grade === 'D'));
+    if (heavyDebt && loanBal > 0) {
+      adminDelta -= 5;
+      adminReasons.push('借入依存度の上昇');
+    }
+
+    if (adminDelta === 0 && proj.operatingProfit >= 0) {
+      const margin = proj.totalRevenue > 0 ? proj.operatingProfit / proj.totalRevenue : 0;
+      if (margin >= 0.10 && state.cash >= 1500) {
+        adminDelta += 3;
+        adminReasons.push('高収益・潤沢キャッシュ');
+      } else if (state.cash >= 1000) {
+        adminDelta += 2;
+        adminReasons.push('黒字・健全資金繰り');
+      }
+    }
+    adminDelta = softenPenalty(adminDelta);
+    if (adminDelta !== 0) {
+      adjustExecutiveLoyalty('admin', adminDelta, adminReasons[0] || (adminDelta > 0 ? '収支改善' : '財務悪化'));
+    }
+
+    // 2) 看護部長の月次忠誠度評価（看護配置余裕・疲労度・現場負荷）
+    let nursingDelta = 0;
+    const nursingReasons = [];
+    if (proj.tier.id === '13' || proj.tier.id === '15' || proj.tier.id === 'special') {
+      nursingDelta -= 6;
+      nursingReasons.push(`看護基準低下（${proj.tier.label}）`);
+    } else if (proj.nurseMargin <= 1) {
+      nursingDelta -= 5;
+      nursingReasons.push(`看護配置ギリギリ（余裕+${proj.nurseMargin}名）`);
+    }
+
+    if (state.fatigue >= 80) {
+      nursingDelta -= 6;
+      nursingReasons.push(`危険疲労（${state.fatigue}%）`);
+    } else if (state.fatigue >= 65) {
+      nursingDelta -= 3;
+      nursingReasons.push(`高疲労の継続（${state.fatigue}%）`);
+    }
+
+    if (nursingDelta === 0 && proj.nurseMargin >= 3 && state.fatigue < 45) {
+      nursingDelta += 3;
+      nursingReasons.push('看護余裕・低疲労の安定現場');
+    } else if (nursingDelta === 0 && proj.nurseMargin >= 2 && state.fatigue < 55) {
+      nursingDelta += 1;
+      nursingReasons.push('安定した病棟運用');
+    }
+    nursingDelta = softenPenalty(nursingDelta);
+    if (nursingDelta !== 0) {
+      adjustExecutiveLoyalty('nursing', nursingDelta, nursingReasons[0] || (nursingDelta > 0 ? '現場安定' : '現場負担増'));
+    }
+
+    // 3) 暴走（<=10）および予兆（<=30）判定
+    // --- 事務長 ---
+    const adminEx = execs.admin;
+    if (adminEx.loyalty <= 10 && adminEx.rampageCooldown <= 0) {
+      const saved = Math.max(250, Math.round(proj.bedAndFixedCost * 0.18));
+      state.cash += saved;
+      extraInflow += saved;
+      state.fatigue = clamp(state.fatigue + 12, 0, 100);
+      state.quality = clamp(state.quality - 4, 0, 100);
+
+      // 抗議離職 1〜2名（最低人数は保護）
+      const protestCount = state.fatigue >= 60 ? 2 : 1;
+      const departed = {};
+      for (let i = 0; i < protestCount; i++) {
+        const pool = [];
+        if (state.staff.nurse > STAFF_DEFS.nurse.minCount) pool.push('nurse', 'nurse', 'nurse');
+        if (state.staff.therapist > STAFF_DEFS.therapist.minCount) pool.push('therapist', 'therapist');
+        if (state.staff.admin > STAFF_DEFS.admin.minCount) pool.push('admin', 'admin');
+        if (pool.length === 0) break;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        state.staff[picked] -= 1;
+        departed[picked] = (departed[picked] || 0) + 1;
+      }
+      const depText = Object.keys(departed).map((k) => `${STAFF_DEFS[k].name} ${departed[k]}名`).join('・');
+
+      adminEx.loyalty = 25;
+      adminEx.status = getExecutiveStatus(adminEx.loyalty);
+      adminEx.warned = true;
+      adminEx.rampageCooldown = 3;
+      adminEx.lastReason = '独断経費カットを実行';
+
+      const effectLines = [
+        `手元現金 +${formatManYen(saved)}（独断経費・残業費カット）`,
+        `スタッフ疲労度 +12pt / 医療の質 -4`,
+        depText ? `抗議退職が発生：${depText}` : '現場士気が大きく低下しました',
+        '事務長忠誠度は一時鎮静化（25）しましたが、根本的な収支改善が必要です。'
+      ];
+      const logMsg = `【事務長・暴走】独断で経費・残業予算を一斉カットしました（現金 +${formatMan(saved)} / 疲労 +12 / 質 -4${depText ? ` / 抗議退職：${depText}` : ''}）。`;
+      monthEvents.push({ type: 'danger', text: logMsg });
+      addLog('danger', logMsg, currentLabel);
+      alerts.push({
+        execId: 'admin',
+        kind: 'rampage',
+        title: '事務長の独断暴走：強硬経費カット',
+        speech: EXECUTIVES_DEF.admin.rampageSpeech,
+        effects: effectLines
+      });
+    } else if (adminEx.loyalty <= 30 && !adminEx.warned) {
+      adminEx.warned = true;
+      const logMsg = `【事務長・予兆】忠誠度が ${adminEx.loyalty} へ低下。経費圧縮バフが弱体化し、暴走の兆候が出ています。`;
+      monthEvents.push({ type: 'warn', text: logMsg });
+      addLog('warn', logMsg, currentLabel);
+      alerts.push({
+        execId: 'admin',
+        kind: 'warning',
+        title: `事務長の不満が限界域（忠誠度 ${adminEx.loyalty}）`,
+        speech: EXECUTIVES_DEF.admin.warningSpeech,
+        effects: [
+          `主因：${adminEx.lastReason}`,
+          '常時バフ低下：通常経費圧縮 -5% → -2%',
+          '忠誠度10以下で「独断経費カット（現金増・疲労急増・離職）」が発動します。',
+          '対策：営業黒字の回復・大型支出の抑制・借入の繰上返済で信頼を回復してください。'
+        ]
+      });
+    }
+
+    // --- 看護部長 ---
+    const nursingEx = execs.nursing;
+    if (nursingEx.loyalty <= 10 && nursingEx.rampageCooldown <= 0) {
+      const useAgencyRoute = proj.nurseMargin <= 1 && state.cash >= 500;
+      let speech = EXECUTIVES_DEF.nursing.rampageSpeechCap;
+      let title = '看護部長の独断暴走：病棟受入制限（72%上限）';
+      let effectLines = [];
+      let logMsg = '';
+
+      if (useAgencyRoute) {
+        const agencyCost = 450;
+        state.cash -= agencyCost;
+        extraOutflow += agencyCost;
+        state.staff.nurse += 2;
+        state.fatigue = clamp(state.fatigue - 6, 0, 100);
+        speech = EXECUTIVES_DEF.nursing.rampageSpeechAgency;
+        title = '看護部長の独断暴走：高額紹介会社への緊急発注';
+        effectLines = [
+          `手元現金 -${formatManYen(agencyCost)}（高額人材紹介手数料の緊急支出）`,
+          '即戦力看護師 +2名を即時配置（翌月の基準維持を確保）',
+          '現場疲労度 -6pt（人手補充による安心感）',
+          '看護部長忠誠度は一時鎮静化（25）しました。人員余裕の確保を急いでください。'
+        ];
+        logMsg = `【看護部長・暴走】基準割れを防ぐため高額人材紹介会社へ独断発注（現金 -${formatMan(agencyCost)} / 看護師 +2名 / 疲労 -6）。`;
+      } else {
+        // 既存の受入制限バフがあれば期間上書き、なければ追加
+        state.tempBuffs = (state.tempBuffs || []).filter((b) => b.id !== 'exec_nursing_cap');
+        state.tempBuffs.push({
+          id: 'exec_nursing_cap',
+          name: '看護部長・独断受入制限',
+          monthsLeft: 2,
+          maxOccCap: 0.72
+        });
+        state.fatigue = clamp(state.fatigue - 10, 0, 100);
+        effectLines = [
+          '今後2ヶ月間、新規入院の稼働率上限を 72% へ強制制限（売上減少）',
+          'スタッフ疲労度 -10pt（病棟の安全確保を最優先）',
+          '看護部長忠誠度は一時鎮静化（25）しました。配置余裕と福利厚生で信頼を回復してください。'
+        ];
+        logMsg = '【看護部長・暴走】現場保護のため今後2ヶ月間の病床稼働率上限を72%へ独断制限しました（売上減 / 疲労 -10）。';
+      }
+
+      nursingEx.loyalty = 25;
+      nursingEx.status = getExecutiveStatus(nursingEx.loyalty);
+      nursingEx.warned = true;
+      nursingEx.rampageCooldown = 3;
+      nursingEx.lastReason = useAgencyRoute ? '高額紹介会社へ緊急発注' : '病床稼働72%へ独断制限';
+
+      monthEvents.push({ type: 'danger', text: logMsg });
+      addLog('danger', logMsg, currentLabel);
+      alerts.push({
+        execId: 'nursing',
+        kind: 'rampage',
+        title,
+        speech,
+        effects: effectLines
+      });
+    } else if (nursingEx.loyalty <= 30 && !nursingEx.warned) {
+      nursingEx.warned = true;
+      const logMsg = `【看護部長・予兆】忠誠度が ${nursingEx.loyalty} へ低下。離職抑制バフが停止し、暴走の兆候が出ています。`;
+      monthEvents.push({ type: 'warn', text: logMsg });
+      addLog('warn', logMsg, currentLabel);
+      alerts.push({
+        execId: 'nursing',
+        kind: 'warning',
+        title: `看護部長の不満が限界域（忠誠度 ${nursingEx.loyalty}）`,
+        speech: EXECUTIVES_DEF.nursing.warningSpeech,
+        effects: [
+          `主因：${nursingEx.lastReason}`,
+          '常時バフ停止：突発離職率 -20% 効果が喪失',
+          '忠誠度10以下で「独断の受入制限（72%上限）」または「高額紹介会社発注（-450万）」が発動します。',
+          '対策：福利厚生の実施・看護師の余裕確保（+3名以上）・疲労度45%未満維持で信頼を回復してください。'
+        ]
+      });
+    }
+
+    return { extraInflow, extraOutflow, alerts };
   }
 
   // ==========================================================================
@@ -4091,7 +4731,8 @@
 
     const mods = state.decisionMods || createDefaultDecisionMods();
     const starTot = proj.starTotals || getStarDoctorTotals(state);
-    turnoverProb *= mods.turnoverRiskMult * starTot.turnoverRiskMult * (proj.govTurnoverMult || 1.0);
+    const execMods = proj.execMods || getExecutiveMods(state);
+    turnoverProb *= mods.turnoverRiskMult * starTot.turnoverRiskMult * (proj.govTurnoverMult || 1.0) * execMods.nursingTurnoverMult;
     accidentProb *= mods.accidentRiskMult * starTot.accidentRiskMult;
 
     // 突発離職抽選
@@ -4326,6 +4967,12 @@
       state.pendingQueue = nextQueue;
     }
 
+    // Ver 2.0：院内役員（事務長・看護部長）の月次忠誠度評価・予兆・暴走判定
+    const execOutcome = processMonthlyExecutives(proj, monthEvents, currentLabel);
+    extraSpecialInflow += execOutcome.extraInflow;
+    extraSpecialOutflow += execOutcome.extraOutflow;
+    const execAlerts = execOutcome.alerts;
+
     // 履歴へ記録
     const netCashChange =
       inflow + state.monthlyLoanInflow + extraSpecialInflow - (totalOutflowThisMonth + extraIncidentCost + extraSpecialOutflow);
@@ -4496,11 +5143,17 @@
     state.monthlySpotSpend = 0;
     state.monthlyLoanInflow = 0;
     state.monthlyLoanRepayExtra = 0;
+    state.monthlyExecFlags = {
+      understaffedExpand: false,
+      harshCutCount: 0,
+      welfareBoosted: false,
+      repayBoosted: false
+    };
     advisorViewMode = 'auto';
 
     saveState();
     renderAll();
-    showMonthlyReportModal(record, proj, monthEvents, newlyAchieved, decisionResult, triggerMidtermSummary);
+    showMonthlyReportModal(record, proj, monthEvents, newlyAchieved, decisionResult, triggerMidtermSummary, execAlerts);
   }
 
   // ==========================================================================
@@ -4948,9 +5601,93 @@
     document.getElementById('term-sheet-backdrop').classList.add('hidden');
   }
 
+  function getExecutiveQuote(execId, ex, proj) {
+    const def = EXECUTIVES_DEF[execId];
+    if (!def) return '';
+    if (ex.status === 'rampage') return def.quotes.rampage;
+    if (ex.status === 'warning') return def.quotes.warning;
+    if (execId === 'admin') {
+      if (proj && proj.operatingProfit < 0) return '営業赤字が出ています。経費と収支を確認してください。';
+      if (ex.loyalty >= 80) return def.quotes.normalHigh;
+      return def.quotes.normal;
+    }
+    if (proj && proj.execOccCap < 1) return '安全確保のため病床稼働を72%上限で制限中です。';
+    if (proj && proj.nurseMargin <= 1) return '看護配置の余裕が薄くなっています。補充をご検討ください。';
+    if (ex.loyalty >= 80) return def.quotes.normalHigh;
+    return def.quotes.normal;
+  }
+
+  function renderExecutivesStrip(proj) {
+    const strip = document.getElementById('exec-strip');
+    if (!strip) return;
+    const execs = ensureExecutivesState(state);
+    const statusLabels = { normal: '通常', warning: '予兆', rampage: '暴走' };
+
+    strip.innerHTML = ['admin', 'nursing']
+      .map((key) => {
+        const def = EXECUTIVES_DEF[key];
+        const ex = execs[key];
+        const st = ex.status;
+        const quote = getExecutiveQuote(key, ex, proj);
+        const roleCls = key === 'nursing' ? 'is-nursing' : '';
+        return `
+          <button type="button" class="exec-card ${roleCls} status-${st}" data-exec-id="${key}" aria-label="${def.role} 忠誠度 ${ex.loyalty}">
+            <div class="exec-card-head">
+              <span class="exec-id">
+                <span class="exec-icon-box"><svg class="ic ic-xs"><use href="#${def.icon}"></use></svg></span>
+                <span class="exec-role">${def.role}</span>
+              </span>
+              <span class="exec-state-pill status-${st}">${statusLabels[st] || '通常'}</span>
+            </div>
+            <div class="exec-gauge-row">
+              <div class="exec-bar-track">
+                <div class="exec-bar-fill status-${st}" style="width: ${ex.loyalty}%;"></div>
+              </div>
+              <span class="exec-loyalty-num num">${ex.loyalty}</span>
+            </div>
+            <p class="exec-quote">${quote}</p>
+          </button>
+        `;
+      })
+      .join('');
+  }
+
+  function openExecutiveSheet(execId) {
+    const def = EXECUTIVES_DEF[execId];
+    const execs = ensureExecutivesState(state);
+    const ex = execs[execId];
+    if (!def || !ex) return;
+
+    const statusLabels = { normal: '通常（協調）', warning: '予兆（不満蓄積）', rampage: '暴走警戒（限界）' };
+    const buffText =
+      ex.status === 'normal'
+        ? def.normalBuffText
+        : ex.status === 'warning'
+          ? def.warningBuffText
+          : def.rampageBuffText;
+
+    document.getElementById('term-sheet-title').textContent = `${def.role}（${def.focus}）`;
+    document.getElementById('term-sheet-body').innerHTML = `
+      <div>
+        <div class="term-block-label">現在の状態・忠誠度</div>
+        <p class="term-meaning num"><strong>${statusLabels[ex.status]}</strong> ／ 忠誠度 <strong>${ex.loyalty} / 100</strong>（直近要因：${ex.lastReason}）</p>
+      </div>
+      <div>
+        <div class="term-block-label">現在の常時効果</div>
+        <p class="term-meaning">${buffText}</p>
+      </div>
+      <div class="term-tip-box">
+        <div class="term-block-label">忠誠度の増減条件と暴走ライン</div>
+        <p><strong>低下要因：</strong>${def.downTriggers}<br><strong>回復要因：</strong>${def.upTriggers}<br><strong>警戒ライン：</strong>30以下で予兆警告、10以下で独断の暴走イベントが発動します。</p>
+      </div>
+    `;
+    document.getElementById('term-sheet-backdrop').classList.remove('hidden');
+  }
+
   function renderHomeTab(proj) {
-    // 経営参謀（事務長）動的アドバイスカード
+    // 経営企画室 参謀所見カード ＋ 院内役員ストリップ（事務長・看護部長）
     renderAdvisorCard(proj);
+    renderExecutivesStrip(proj);
 
     // アラートバナー
     const alertStack = document.getElementById('alert-stack');
@@ -5150,8 +5887,9 @@
     occBar.style.width = `${occPct}%`;
     occBar.style.background = proj.actualRate > 0.9 ? '#dc2626' : proj.actualRate > 0.82 ? '#d97706' : '#0284c7';
 
+    const occCapNote = proj.execOccCap < 1 ? ` / 看護部長制限 ${Math.round(proj.execOccCap * 100)}%` : '';
     document.getElementById('home-occ-limits').textContent =
-      `需要上限 ${Math.round(proj.demandLimit * 100)}% / 医師受入上限 ${Math.round(proj.doctorLimit * 100)}% / 地域シェア ${proj.regionSharePct}%`;
+      `需要上限 ${Math.round(proj.demandLimit * 100)}% / 医師受入上限 ${Math.round(proj.doctorLimit * 100)}% / 地域シェア ${proj.regionSharePct}%${occCapNote}`;
 
     // 保有ユニット別 稼働ミニサマリー
     const unitStrip = document.getElementById('home-unit-strip');
@@ -5488,8 +6226,10 @@
       targetBeds <= 90 ? 0 :
       targetBeds < 300 ? Math.round((targetBeds - 90) * 3.0) :
       Math.round(630 + (targetBeds - 290) * 4.5);
+    const execDisc = (proj.execMods ? proj.execMods.adminExpenseDiscountRate : getExecutiveMods(s).adminExpenseDiscountRate);
+    const addedRegularFixed = Math.round((addBeds * 12 + Math.max(0, simOverhead - proj.overheadCost)) * (1 - execDisc));
     const addedPublicPolicy = isPublicMode(s) ? addBeds * (s.publicIndepCorp ? 3 : 6) : 0;
-    const addedBedFixed = addBeds * 12 + Math.max(0, simOverhead - proj.overheadCost) + addedPublicPolicy;
+    const addedBedFixed = addedRegularFixed + addedPublicPolicy;
     const addedOtherCost = addedMaterialCost + addedBedFixed;
     const monthlyProfitImpact = revenueDelta - addedNursePayroll - addedOtherCost;
 
@@ -6367,7 +7107,7 @@
             <tr class="total-row"><td>医業収益 計（発生）</td><td class="val num">${formatMan(proj.totalRevenue)}</td></tr>
             <tr><td>人件費（${getTotalStaff(state)}名）</td><td class="val num">-${formatMan(proj.payroll)}</td></tr>
             <tr><td>薬剤・診療材料費（${Math.round(proj.materialRate * 100)}%）</td><td class="val num">-${formatMan(proj.materialCost)}</td></tr>
-            <tr><td>病床維持・設備保守・固定費${proj.overheadCost > 0 ? `（管理費${formatMan(proj.overheadCost)}込）` : ''}${proj.publicPolicyCost > 0 ? `（政策義務${formatMan(proj.publicPolicyCost)}込）` : ''}</td><td class="val num">-${formatMan(proj.bedAndFixedCost)}</td></tr>
+            <tr><td>病床維持・設備保守・固定費${proj.overheadCost > 0 ? `（管理費${formatMan(proj.overheadCost)}込）` : ''}${proj.publicPolicyCost > 0 ? `（政策義務${formatMan(proj.publicPolicyCost)}込）` : ''}${proj.adminExpenseSaving > 0 ? `（事務長圧縮-${formatMan(proj.adminExpenseSaving)}）` : ''}</td><td class="val num">-${formatMan(proj.bedAndFixedCost)}</td></tr>
             <tr class="total-row">
               <td>営業利益（発生ベース）</td>
               <td class="val num ${proj.operatingProfit >= 0 ? 'positive' : 'negative'}">${formatMan(proj.operatingProfit, true)}</td>
@@ -6557,7 +7297,59 @@
     }
   }
 
-  function showMonthlyReportModal(record, proj, events, newlyAchieved, decisionResult, triggerMidtermSummary = false) {
+  function showExecutiveAlertQueue(alerts, onDone) {
+    if (!Array.isArray(alerts) || alerts.length === 0) {
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    const [head, ...rest] = alerts;
+    const def = EXECUTIVES_DEF[head.execId] || EXECUTIVES_DEF.admin;
+    const isRampage = head.kind === 'rampage';
+    const ex = ensureExecutivesState(state)[head.execId];
+    const effectsHtml = (head.effects || [])
+      .map((line) => `<div class="event-item ${isRampage ? 'danger' : 'warn'}">${line}</div>`)
+      .join('');
+
+    const bodyHtml = `
+      <div class="exec-alert-hero ${isRampage ? 'is-rampage' : ''}">
+        <div class="exec-alert-top">
+          <div class="exec-alert-title-wrap">
+            <span class="exec-icon-box"><svg class="ic ic-xs"><use href="#${def.icon}"></use></svg></span>
+            <strong>${head.title}</strong>
+          </div>
+          <span class="exec-alert-badge">${isRampage ? '暴走発動' : '予兆警告'}</span>
+        </div>
+        <p class="exec-alert-speech">${head.speech}</p>
+        <div class="exec-alert-effects">
+          <span class="num" style="font-size:11px;color:#475569;">${def.role}（${def.focus}） // 現在忠誠度：<strong>${ex ? ex.loyalty : 0}</strong> / 100</span>
+        </div>
+      </div>
+      <div>
+        <div class="section-heading" style="padding: 0 0 6px;">${isRampage ? '独断実行された影響' : '現在の警告・今後のリスク'}</div>
+        <div class="event-card-list">${effectsHtml}</div>
+      </div>
+    `;
+
+    const nextLabel = rest.length > 0 ? `次の役員報告を確認（残${rest.length}件）` : '確認して経営へ戻る';
+    openModal({
+      title: isRampage ? `緊急報告：${def.role}の独断暴走` : `役員警告：${def.role}からの異議申立て`,
+      bodyHtml,
+      footerHtml: `<button type="button" class="btn ${isRampage ? 'btn-danger-sm' : 'btn-primary-sm'}" id="modal-exec-alert-ok">${nextLabel}</button>`,
+      lockClose: true
+    });
+
+    document.getElementById('modal-exec-alert-ok').addEventListener('click', () => {
+      if (rest.length > 0) {
+        showExecutiveAlertQueue(rest, onDone);
+      } else if (typeof onDone === 'function') {
+        onDone();
+      } else {
+        closeModal();
+      }
+    });
+  }
+
+  function showMonthlyReportModal(record, proj, events, newlyAchieved, decisionResult, triggerMidtermSummary = false, execAlerts = []) {
     const achievedBanner = newlyAchieved
       ? `<div class="victory-banner"><h4>${newlyAchieved.title}</h4><p>${newlyAchieved.desc} 引き続きエンドレスで病院経営を継続できます。</p></div>`
       : '';
@@ -6613,18 +7405,31 @@
       </div>
     `;
 
-    const footerBtnText = triggerMidtermSummary ? '36ヶ月 中期決算・総合評価を見る' : '翌月の経営へ進む';
+    const hasExecAlerts = Array.isArray(execAlerts) && execAlerts.length > 0;
+    const footerBtnText = hasExecAlerts
+      ? `役員からの重要報告を確認（${execAlerts.length}件）`
+      : triggerMidtermSummary
+        ? '36ヶ月 中期決算・総合評価を見る'
+        : '翌月の経営へ進む';
     openModal({
       title: `${record.label} 月次決算レポート`,
       bodyHtml,
-      footerHtml: `<button type="button" class="btn btn-primary-sm" id="modal-ok-btn">${footerBtnText}</button>`
+      footerHtml: `<button type="button" class="btn btn-primary-sm" id="modal-ok-btn">${footerBtnText}</button>`,
+      lockClose: hasExecAlerts
     });
 
     document.getElementById('modal-ok-btn').addEventListener('click', () => {
-      if (triggerMidtermSummary) {
-        showChronicleSummaryModal('36ヶ月 中期決算・総合経営総括');
+      const proceedAfterAlerts = () => {
+        if (triggerMidtermSummary) {
+          showChronicleSummaryModal('36ヶ月 中期決算・総合経営総括');
+        } else {
+          closeModal();
+        }
+      };
+      if (hasExecAlerts) {
+        showExecutiveAlertQueue(execAlerts, proceedAfterAlerts);
       } else {
-        closeModal();
+        proceedAfterAlerts();
       }
     });
   }
@@ -7371,6 +8176,17 @@
           )
       : [];
 
+    // Ver 2.0 フィールド（院内役員システム）の安全な補完
+    ensureExecutivesState(merged);
+    merged.deficitStreak = Math.max(0, Math.floor(toFiniteNum(merged.deficitStreak, 0)));
+    const rawExecFlags = (rawParsed && typeof rawParsed.monthlyExecFlags === 'object' && rawParsed.monthlyExecFlags) ? rawParsed.monthlyExecFlags : {};
+    merged.monthlyExecFlags = {
+      understaffedExpand: Boolean(rawExecFlags.understaffedExpand),
+      harshCutCount: Math.max(0, Math.floor(toFiniteNum(rawExecFlags.harshCutCount, 0))),
+      welfareBoosted: Boolean(rawExecFlags.welfareBoosted),
+      repayBoosted: Boolean(rawExecFlags.repayBoosted)
+    };
+
     // STEP 3 Part A フィールドの安全な補完（既存セーブデータ完全互換）
     const curStage = getHospitalStageInfo(merged.beds).id;
     merged.highestStage = Math.max(curStage, Math.floor(toFiniteNum(merged.highestStage, curStage)));
@@ -7665,6 +8481,16 @@
         cycleAdvisorView();
       }
     });
+
+    // 院内役員ストリップ（タップで詳細シートを表示）
+    const execStrip = document.getElementById('exec-strip');
+    if (execStrip) {
+      execStrip.addEventListener('click', (e) => {
+        const card = e.target.closest('button[data-exec-id]');
+        if (!card) return;
+        openExecutiveSheet(card.dataset.execId);
+      });
+    }
 
     // 主要用語のワンタップ解説（グローバル委譲）
     document.addEventListener('click', (e) => {

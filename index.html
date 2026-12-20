@@ -180,6 +180,14 @@
         <polyline points="15 3 21 3 21 9" />
         <line x1="10" y1="14" x2="21" y2="3" />
       </symbol>
+      <symbol id="ic-medical-cross" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <line x1="12" y1="8" x2="12" y2="16" />
+        <line x1="8" y1="12" x2="16" y2="12" />
+      </symbol>
+      <symbol id="ic-zap" viewBox="0 0 24 24">
+        <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+      </symbol>
     </defs>
   </svg>
 
@@ -262,7 +270,7 @@
       <section class="tab-panel active" id="panel-home" data-tab="home">
         <div id="alert-stack" class="alert-stack"></div>
 
-        <!-- 経営参謀（事務長）動的アドバイスカード -->
+        <!-- 経営企画室 参謀所見カード -->
         <article class="advisor-card" id="advisor-card">
           <header class="advisor-head">
             <div class="advisor-id">
@@ -270,7 +278,7 @@
                 <svg class="ic ic-sm"><use href="#ic-briefcase"></use></svg>
               </span>
               <div>
-                <div class="advisor-role">経営参謀（事務長）所見</div>
+                <div class="advisor-role">経営企画室 参謀所見</div>
                 <div class="advisor-sub-hint">タップで視点を切替</div>
               </div>
             </div>
@@ -291,6 +299,9 @@
             </div>
           </div>
         </article>
+
+        <!-- 院内役員（事務長・看護部長）コンパクトステータスストリップ -->
+        <section class="exec-strip" id="exec-strip" aria-label="院内役員ステータス"></section>
 
         <!-- キャッシュフロー予報カード -->
         <article class="card">
