@@ -1,0 +1,10 @@
+{
+  "name": "hospital-sim",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "急性期病院マネジメント — リアル病院経営シミュレーション（Vanilla ES Modules + PWA）",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}
