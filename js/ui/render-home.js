@@ -15,6 +15,7 @@ import {
 import {
   state,
   uiState,
+  getActiveSlotId,
   createDefaultDecisionMods,
   ensureExecutivesState
 } from '../state/store.js';
@@ -37,6 +38,8 @@ export function renderHeader(proj) {
   elTier.className = `tier-badge tier-${proj.tier.id}`;
   elSeason.textContent = proj.season.tag;
   elQuality.textContent = String(proj.effectiveQuality);
+  const elSlotBadge = document.getElementById('hdr-slot-badge');
+  if (elSlotBadge) elSlotBadge.textContent = `S${getActiveSlotId()}`;
 
   // 現金セル
   const cashCell = document.getElementById('kpi-cash-cell');

@@ -18,11 +18,18 @@ import {
   uiState,
   uiHooks,
   setState,
+  getActiveSlotId,
+  listSaveSlots,
+  switchSaveSlot,
+  deleteSaveSlot,
   createInitialState,
   ensureExecutivesState,
   saveState,
   resetGame,
-  addLog
+  addLog,
+  exportSaveCode,
+  parseSaveData,
+  importSaveData
 } from '../state/store.js';
 import {
   isPublicMode,
@@ -579,7 +586,12 @@ export function showModeSelectModal({ nextShowBriefing = false } = {}) {
     })
     .join('');
 
+  const activeSlot = getActiveSlotId();
   const bodyHtml = `
+    <div class="mode-slot-bar">
+      <span class="num">新規保存先：<strong>スロット ${activeSlot}</strong></span>
+      <button type="button" class="btn btn-subtle btn-xs" id="btn-mode-switch-slot">別スロットを選択 / ロード</button>
+    </div>
     <p class="help-caption" style="margin-bottom:4px;">病院の開設主体（経営モード）を選択してください。モードにより税務・補助金・採用や投資の意思決定スピードが大きく異なります。</p>
     <div class="mode-select-list" id="mode-select-list">${cardsHtml}</div>
   `;
@@ -589,6 +601,10 @@ export function showModeSelectModal({ nextShowBriefing = false } = {}) {
     bodyHtml,
     footerHtml: `<span style="font-size:11px;color:#64748b;width:100%;text-align:center;">モード選択後、立地する医療圏を選択します</span>`,
     lockClose: true
+  });
+
+  document.getElementById('btn-mode-switch-slot').addEventListener('click', () => {
+    showSaveManagerModal({ isStartup: true });
   });
 
   document.getElementById('mode-select-list').addEventListener('click', (e) => {
@@ -766,5 +782,263 @@ export function showMigrationNoticeModal() {
   });
   document.getElementById('modal-mig-reset').addEventListener('click', () => {
     resetGame({ showBriefing: true });
+  });
+}
+
+// ==========================================================================
+// 3スロット・セーブデータ管理＆引き継ぎモーダル
+// ==========================================================================
+export function showSaveManagerModal({ isStartup = false } = {}) {
+  const activeSlot = getActiveSlotId();
+  const slots = listSaveSlots();
+  const currentCode = exportSaveCode(state);
+  const dateStr = formatDateLabel(state.year, state.month);
+  let selectedRestoreSlot = activeSlot;
+  let pendingDeleteSlot = null;
+
+  const formatSlotMode = (summary) =>
+    summary.hospitalMode === 'public'
+      ? (summary.publicIndepCorp ? '公立（独法化済）' : '公立')
+      : '民間';
+
+  const slotsHtml = slots
+    .map((sl) => {
+      const isCurrent = sl.slotId === activeSlot;
+      if (sl.empty) {
+        return `
+          <div class="save-slot-card is-empty ${isCurrent ? 'is-active' : ''}" data-slot-card="${sl.slotId}">
+            <div class="save-slot-head">
+              <div class="save-slot-id-wrap">
+                <span class="save-slot-num num">スロット ${sl.slotId}</span>
+                ${isCurrent ? '<span class="save-slot-badge">選択中</span>' : '<span class="save-slot-badge is-empty">空き</span>'}
+              </div>
+              <button type="button" class="btn btn-primary-sm btn-xs" data-slot-action="start" data-slot-id="${sl.slotId}">新規開始</button>
+            </div>
+            <div class="save-slot-meta">空きデータ（タップして新しい病院経営を開始）</div>
+          </div>
+        `;
+      }
+      const s = sl.summary;
+      const modeText = formatSlotMode(s);
+      const statusSuffix = s.isGameOver ? '［終了］' : '';
+      return `
+        <div class="save-slot-card ${isCurrent ? 'is-active' : ''}" data-slot-card="${sl.slotId}">
+          <div class="save-slot-head">
+            <div class="save-slot-id-wrap">
+              <span class="save-slot-num num">スロット ${sl.slotId}</span>
+              ${isCurrent ? '<span class="save-slot-badge is-playing">プレイ中</span>' : '<span class="save-slot-badge">保存済</span>'}
+            </div>
+            <div class="save-slot-actions">
+              ${
+                isCurrent && !isStartup
+                  ? `<button type="button" class="btn btn-outline btn-xs" data-slot-action="save-now" data-slot-id="${sl.slotId}">手動セーブ</button>`
+                  : `<button type="button" class="btn btn-primary-sm btn-xs" data-slot-action="load" data-slot-id="${sl.slotId}">${isCurrent ? '続きから再開' : '切替・ロード'}</button>`
+              }
+              <button type="button" class="btn btn-danger-outline btn-xs" data-slot-action="ask-delete" data-slot-id="${sl.slotId}">削除</button>
+            </div>
+          </div>
+          <div class="save-slot-meta num">${s.dateLabel} / ${modeText} / ${s.beds}床 / 現金 ${formatMan(s.cash)}${statusSuffix}</div>
+          <div class="save-delete-confirm hidden" id="slot-del-confirm-${sl.slotId}">
+            <span>スロット ${sl.slotId} のデータを完全に削除しますか？</span>
+            <div class="save-delete-confirm-btns">
+              <button type="button" class="btn btn-danger-sm btn-xs" data-slot-action="confirm-delete" data-slot-id="${sl.slotId}">削除実行</button>
+              <button type="button" class="btn btn-subtle btn-xs" data-slot-action="cancel-delete" data-slot-id="${sl.slotId}">キャンセル</button>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  const restoreTargetPillsHtml = [1, 2, 3]
+    .map(
+      (id) =>
+        `<button type="button" class="save-target-pill num ${id === selectedRestoreSlot ? 'active' : ''}" data-restore-slot="${id}">スロット ${id}</button>`
+    )
+    .join('');
+
+  const bodyHtml = `
+    <div class="save-section" style="padding-top:0;border-top:none;">
+      <div class="save-section-title">セーブスロット一覧（全3枠・毎月末に自動保存）</div>
+      <div class="save-slot-list" id="save-slot-list">${slotsHtml}</div>
+    </div>
+
+    <div class="save-section">
+      <div class="save-section-title">バックアップ（現在のスロット ${activeSlot} を書き出し）</div>
+      <p class="save-section-desc">機種変更やホーム画面アイコンの再追加前に、引き継ぎコードをコピーしてメモ帳などへ保存してください。</p>
+      <div class="save-btn-row">
+        <button type="button" class="btn btn-primary-sm btn-full" id="btn-copy-save-code">引き継ぎコードをコピー</button>
+      </div>
+      <textarea class="save-code-box num" id="save-export-code" rows="2" readonly aria-label="書き出し用引き継ぎコード">${currentCode}</textarea>
+    </div>
+
+    <div class="save-section">
+      <div class="save-section-title">データ復元（引き継ぎコードを読み込み）</div>
+      <div class="save-target-row">
+        <span class="save-target-label">復元先スロット：</span>
+        <div class="save-target-pills" id="save-restore-slot-pills">${restoreTargetPillsHtml}</div>
+      </div>
+      <textarea class="save-code-box num" id="save-import-input" rows="2" placeholder="保存しておいた引き継ぎコード（HSIM1:...）を貼り付け"></textarea>
+      <div class="save-btn-row">
+        <button type="button" class="btn btn-outline btn-full" id="btn-verify-save-import">内容を確認して復元</button>
+      </div>
+      <div class="save-preview-area hidden" id="save-import-preview"></div>
+    </div>
+  `;
+
+  openModal({
+    title: isStartup ? 'セーブスロット選択' : 'セーブスロット・データ引き継ぎ',
+    bodyHtml,
+    footerHtml: isStartup
+      ? `<span style="font-size:11px;color:#64748b;width:100%;text-align:center;">再開するスロットを選ぶか、空きスロットで新規開始してください</span>`
+      : `<button type="button" class="btn btn-outline" id="modal-save-close">閉じる</button>`,
+    lockClose: isStartup
+  });
+
+  const closeBtn = document.getElementById('modal-save-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+
+  // スロット一覧アクション委譲
+  document.getElementById('save-slot-list').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-slot-action]');
+    if (!btn) return;
+    const action = btn.dataset.slotAction;
+    const slotId = Number(btn.dataset.slotId);
+
+    if (action === 'save-now') {
+      saveState(slotId);
+      showToast(`スロット ${slotId}（${dateStr}）へ手動セーブしました`);
+      showSaveManagerModal({ isStartup: false });
+      return;
+    }
+
+    if (action === 'load') {
+      const res = switchSaveSlot(slotId);
+      uiHooks.renderAll();
+      if (res.isNew) {
+        showModeSelectModal({ nextShowBriefing: true });
+      } else {
+        closeModal();
+        showToast(`スロット ${slotId} を読み込みました`);
+      }
+      return;
+    }
+
+    if (action === 'start') {
+      switchSaveSlot(slotId);
+      uiHooks.renderAll();
+      showModeSelectModal({ nextShowBriefing: true });
+      return;
+    }
+
+    if (action === 'ask-delete') {
+      if (pendingDeleteSlot !== null) {
+        const prevBox = document.getElementById(`slot-del-confirm-${pendingDeleteSlot}`);
+        if (prevBox) prevBox.classList.add('hidden');
+      }
+      pendingDeleteSlot = slotId;
+      const box = document.getElementById(`slot-del-confirm-${slotId}`);
+      if (box) box.classList.remove('hidden');
+      return;
+    }
+
+    if (action === 'cancel-delete') {
+      const box = document.getElementById(`slot-del-confirm-${slotId}`);
+      if (box) box.classList.add('hidden');
+      pendingDeleteSlot = null;
+      return;
+    }
+
+    if (action === 'confirm-delete') {
+      const delRes = deleteSaveSlot(slotId);
+      uiHooks.renderAll();
+      showToast(`スロット ${slotId} のデータを削除しました`);
+      showSaveManagerModal({ isStartup: isStartup || delRes.deletedActive });
+    }
+  });
+
+  // 書き出しテキストエリアはタップで全選択
+  const exportArea = document.getElementById('save-export-code');
+  exportArea.addEventListener('focus', () => exportArea.select());
+
+  // 引き継ぎコードをクリップボードへコピー（iOS Safari / PWAフォールバック対応）
+  document.getElementById('btn-copy-save-code').addEventListener('click', async () => {
+    const code = exportSaveCode(state);
+    exportArea.value = code;
+    let copied = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
+    } catch (e) {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        exportArea.focus();
+        exportArea.select();
+        exportArea.setSelectionRange(0, code.length);
+        copied = document.execCommand('copy');
+      } catch (e) {
+        copied = false;
+      }
+    }
+    if (copied) {
+      showToast(`スロット ${activeSlot} の引き継ぎコードをコピーしました`);
+    } else {
+      showToast('自動コピーできない環境です。枠内のコードを手動でコピーしてください', true);
+    }
+  });
+
+  // 復元先スロット選択ピル
+  const importInput = document.getElementById('save-import-input');
+  const previewBox = document.getElementById('save-import-preview');
+  const targetPillsWrap = document.getElementById('save-restore-slot-pills');
+  targetPillsWrap.addEventListener('click', (e) => {
+    const pill = e.target.closest('button[data-restore-slot]');
+    if (!pill) return;
+    selectedRestoreSlot = Number(pill.dataset.restoreSlot) || activeSlot;
+    targetPillsWrap.querySelectorAll('.save-target-pill').forEach((p) => {
+      p.classList.toggle('active', Number(p.dataset.restoreSlot) === selectedRestoreSlot);
+    });
+    if (!previewBox.classList.contains('hidden') && importInput.value.trim()) {
+      showImportPreview(importInput.value);
+    }
+  });
+
+  // 復元プレビュー表示ヘルパー
+  function showImportPreview(rawText) {
+    const parsed = parseSaveData(rawText);
+    previewBox.classList.remove('hidden');
+    if (!parsed.ok) {
+      previewBox.className = 'save-preview-area is-error';
+      previewBox.innerHTML = `<p class="save-preview-msg">${parsed.error}</p>`;
+      return;
+    }
+    const st = parsed.state;
+    const pMode = isPublicMode(st) ? (st.publicIndepCorp ? '公立（独法化済）' : '公立・自治体立') : '民間医療法人';
+    const pDate = formatDateLabel(st.year, st.month);
+    previewBox.className = 'save-preview-area is-ok';
+    previewBox.innerHTML = `
+      <div class="save-preview-title">復元対象データを確認（復元先：スロット ${selectedRestoreSlot}）</div>
+      <div class="save-preview-meta num">${pDate} / ${pMode} / ${st.beds}床 / 現金 ${formatMan(st.cash)}</div>
+      <p class="save-preview-warn">実行すると、スロット ${selectedRestoreSlot} を上記データで上書きし、そのスロットへ切り替えます。</p>
+      <button type="button" class="btn btn-primary-sm btn-full" id="btn-confirm-save-restore">スロット ${selectedRestoreSlot} へ上書き復元する</button>
+    `;
+    document.getElementById('btn-confirm-save-restore').addEventListener('click', () => {
+      const res = importSaveData(rawText, selectedRestoreSlot, { switchToTarget: true });
+      if (!res.ok) {
+        showToast(res.error, true);
+        return;
+      }
+      uiHooks.renderAll();
+      closeModal();
+      showToast(`スロット ${selectedRestoreSlot} へ ${pDate}（${st.beds}床）を復元しました`);
+    });
+  }
+
+  document.getElementById('btn-verify-save-import').addEventListener('click', () => {
+    showImportPreview(importInput.value);
   });
 }

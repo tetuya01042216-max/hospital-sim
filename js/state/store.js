@@ -49,6 +49,51 @@ export function registerUiHooks(hooks) {
   Object.assign(uiHooks, hooks);
 }
 
+// 3スロットセーブ管理定数
+export const SAVE_SLOT_IDS = [1, 2, 3];
+const SLOT_STORAGE_PREFIX = 'hospital_sim_slot_';
+const ACTIVE_SLOT_KEY = 'hospital_sim_active_slot';
+const SLOTS_MIGRATED_KEY = 'hospital_sim_slots_migrated';
+
+export let activeSlotId = 1;
+
+export function normalizeSlotId(slotId) {
+  const n = Number(slotId);
+  return SAVE_SLOT_IDS.includes(n) ? n : 1;
+}
+
+export function getActiveSlotId() {
+  return activeSlotId;
+}
+
+export function setActiveSlotId(slotId) {
+  activeSlotId = normalizeSlotId(slotId);
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.setItem(ACTIVE_SLOT_KEY, String(activeSlotId));
+    } catch (e) {
+      // 容量制限時は無視
+    }
+  }
+  return activeSlotId;
+}
+
+function getStorage() {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+  } catch (e) {
+    // ストレージアクセス不可環境
+  }
+  return null;
+}
+
+function getSlotKey(slotId) {
+  return `${SLOT_STORAGE_PREFIX}${normalizeSlotId(slotId)}`;
+}
+
 // ゲーム進行状態（ES Modules live binding で全モジュールから参照可能）
 export let state = createInitialState();
 
@@ -260,11 +305,14 @@ export function addChronicle(tag, title, detail, major = false, customDateLabel)
   }
 }
 
-export function saveState() {
+export function saveState(slotId = activeSlotId) {
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    }
+    const storage = getStorage();
+    if (!storage) return;
+    const target = normalizeSlotId(slotId);
+    storage.setItem(getSlotKey(target), JSON.stringify(state));
+    storage.setItem(ACTIVE_SLOT_KEY, String(activeSlotId));
+    storage.setItem(SLOTS_MIGRATED_KEY, '1');
   } catch (e) {
     // プライベートブラウジング等の容量制限時は無視
   }
@@ -446,14 +494,12 @@ export function sanitizeState(rawParsed) {
   return merged;
 }
 
-export function loadState() {
+function parseStoredRecord(raw) {
+  if (!raw) return null;
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return createInitialState();
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialState();
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object' || typeof parsed.beds !== 'number' || !parsed.staff) {
-      return createInitialState();
+      return null;
     }
     const isLegacy = !parsed.schemaVersion || parsed.schemaVersion < 2;
     const merged = sanitizeState(parsed);
@@ -467,23 +513,274 @@ export function loadState() {
     if (parsed.briefingSeen === undefined && (merged.turn > 1 || merged.history.length > 0)) {
       merged.briefingSeen = true;
     }
-    if (isLegacy && (merged.turn > 1 || merged.history.length > 0)) {
+    return { state: merged, isLegacy };
+  } catch (e) {
+    return null;
+  }
+}
+
+function isMeaningfulSave(st) {
+  if (!st || typeof st !== 'object') return false;
+  return Boolean(st.modeSelected || st.turn > 1 || (Array.isArray(st.history) && st.history.length > 0));
+}
+
+export function migrateLegacySaveIfNeeded() {
+  const storage = getStorage();
+  if (!storage) return false;
+  try {
+    if (storage.getItem(SLOTS_MIGRATED_KEY) === '1') return false;
+    const hasAnySlot = SAVE_SLOT_IDS.some((id) => Boolean(storage.getItem(getSlotKey(id))));
+    if (hasAnySlot) {
+      storage.setItem(SLOTS_MIGRATED_KEY, '1');
+      return false;
+    }
+    const legacyRaw = storage.getItem(STORAGE_KEY);
+    if (!legacyRaw) {
+      storage.setItem(SLOTS_MIGRATED_KEY, '1');
+      return false;
+    }
+    const parsed = parseStoredRecord(legacyRaw);
+    if (parsed && isMeaningfulSave(parsed.state)) {
+      storage.setItem(getSlotKey(1), JSON.stringify(parsed.state));
+      storage.setItem(ACTIVE_SLOT_KEY, '1');
+      storage.setItem(SLOTS_MIGRATED_KEY, '1');
+      if (parsed.isLegacy && (parsed.state.turn > 1 || parsed.state.history.length > 0)) {
+        uiState.needsMigrationNotice = true;
+      }
+      return true;
+    }
+    storage.setItem(SLOTS_MIGRATED_KEY, '1');
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
+function resetUiTransientState() {
+  uiState.convertSourceUnit = 'general';
+  uiState.activeStaffSubTab = 'general';
+  uiState.advisorViewMode = 'auto';
+  uiState.simParams.initialized = false;
+}
+
+export function loadState(slotId = null) {
+  try {
+    const storage = getStorage();
+    if (!storage) return createInitialState();
+
+    migrateLegacySaveIfNeeded();
+
+    const targetSlot = slotId !== null
+      ? normalizeSlotId(slotId)
+      : normalizeSlotId(storage.getItem(ACTIVE_SLOT_KEY) || 1);
+    activeSlotId = targetSlot;
+
+    const raw = storage.getItem(getSlotKey(targetSlot));
+    const parsed = parseStoredRecord(raw);
+    if (!parsed) return createInitialState();
+
+    if (parsed.isLegacy && (parsed.state.turn > 1 || parsed.state.history.length > 0)) {
       uiState.needsMigrationNotice = true;
     }
-    return merged;
+    return parsed.state;
   } catch (e) {
     return createInitialState();
   }
 }
 
+export function listSaveSlots() {
+  const storage = getStorage();
+  if (storage) {
+    migrateLegacySaveIfNeeded();
+  }
+  return SAVE_SLOT_IDS.map((slotId) => {
+    const isActive = slotId === activeSlotId;
+    let st = null;
+    if (storage) {
+      const parsed = parseStoredRecord(storage.getItem(getSlotKey(slotId)));
+      if (parsed && isMeaningfulSave(parsed.state)) {
+        st = parsed.state;
+      }
+    } else if (isActive && isMeaningfulSave(state)) {
+      st = state;
+    }
+
+    if (!st) {
+      return { slotId, isActive, empty: true, summary: null };
+    }
+    return {
+      slotId,
+      isActive,
+      empty: false,
+      summary: {
+        year: st.year,
+        month: st.month,
+        dateLabel: formatDateLabel(st.year, st.month),
+        hospitalMode: st.hospitalMode,
+        publicIndepCorp: Boolean(st.publicIndepCorp),
+        beds: st.beds,
+        cash: st.cash,
+        turn: st.turn,
+        isGameOver: Boolean(st.isGameOver)
+      }
+    };
+  });
+}
+
+export function switchSaveSlot(slotId) {
+  const target = normalizeSlotId(slotId);
+  const storage = getStorage();
+  if (storage) {
+    migrateLegacySaveIfNeeded();
+  }
+  setActiveSlotId(target);
+  resetUiTransientState();
+
+  const parsed = storage ? parseStoredRecord(storage.getItem(getSlotKey(target))) : null;
+  if (parsed && isMeaningfulSave(parsed.state)) {
+    state = parsed.state;
+    return { ok: true, isNew: false, slotId: target, state };
+  }
+
+  state = createInitialState('suburb_aging', false, 'private', false);
+  return { ok: true, isNew: true, slotId: target, state };
+}
+
+export function deleteSaveSlot(slotId) {
+  const target = normalizeSlotId(slotId);
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.removeItem(getSlotKey(target));
+      storage.setItem(SLOTS_MIGRATED_KEY, '1');
+    } catch (e) {
+      // 無視
+    }
+  }
+  const deletedActive = target === activeSlotId;
+  if (deletedActive) {
+    state = createInitialState('suburb_aging', false, 'private', false);
+    resetUiTransientState();
+  }
+  return { ok: true, deletedActive, slotId: target };
+}
+
 export function resetGame({ showBriefing = false } = {}) {
   state = createInitialState('suburb_aging', false, 'private', false);
-  uiState.convertSourceUnit = 'general';
-  uiState.activeStaffSubTab = 'general';
-  uiState.advisorViewMode = 'auto';
-  uiState.simParams.initialized = false;
-  saveState();
+  resetUiTransientState();
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.removeItem(getSlotKey(activeSlotId));
+      storage.setItem(SLOTS_MIGRATED_KEY, '1');
+    } catch (e) {
+      // 無視
+    }
+  }
   uiHooks.switchTab('home');
   uiHooks.renderAll();
   uiHooks.showModeSelectModal({ nextShowBriefing: showBriefing });
+}
+
+// ==========================================================================
+// セーブデータ書き出し・復元（引継ぎコード HSIM1: / JSONファイル両対応）
+// ==========================================================================
+const SAVE_CODE_PREFIX = 'HSIM1:';
+
+function utf8ToBase64(str) {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(str, 'utf8').toString('base64');
+  }
+  const bytes = new TextEncoder().encode(str);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToUtf8(b64) {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(b64, 'base64').toString('utf8');
+  }
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+export function exportSaveJson(targetState = state) {
+  return JSON.stringify(targetState, null, 2);
+}
+
+export function exportSaveCode(targetState = state) {
+  const compactJson = JSON.stringify(targetState);
+  return `${SAVE_CODE_PREFIX}${utf8ToBase64(compactJson)}`;
+}
+
+export function parseSaveData(rawText) {
+  if (typeof rawText !== 'string') {
+    return { ok: false, error: 'セーブデータが入力されていません。' };
+  }
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return { ok: false, error: 'セーブコードまたはJSONを入力してください。' };
+  }
+
+  let jsonText = trimmed;
+  if (trimmed.startsWith(SAVE_CODE_PREFIX)) {
+    const payload = trimmed.slice(SAVE_CODE_PREFIX.length).replace(/\s+/g, '');
+    if (!payload) {
+      return { ok: false, error: '引き継ぎコードの本文が空です。' };
+    }
+    try {
+      jsonText = base64ToUtf8(payload);
+    } catch (e) {
+      return { ok: false, error: '引き継ぎコードの形式が破損しています（途中で切れていないかご確認ください）。' };
+    }
+  } else if (!trimmed.startsWith('{')) {
+    return { ok: false, error: '対応していない形式です。「HSIM1:」から始まるコード、または保存したJSONファイルを使用してください。' };
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (e) {
+    return { ok: false, error: 'データの解析に失敗しました。全文が正しくコピーされているかご確認ください。' };
+  }
+
+  if (!parsed || typeof parsed !== 'object' || typeof parsed.beds !== 'number' || !parsed.staff || typeof parsed.staff !== 'object') {
+    return { ok: false, error: 'このゲームの有効なセーブデータではありません。' };
+  }
+
+  const sanitized = sanitizeState(parsed);
+  sanitized.modeSelected = true;
+  sanitized.regionSelected = true;
+  sanitized.briefingSeen = true;
+  return { ok: true, state: sanitized };
+}
+
+export function importSaveData(rawText, targetSlotId = activeSlotId, { switchToTarget = true } = {}) {
+  const res = parseSaveData(rawText);
+  if (!res.ok) return res;
+
+  const target = normalizeSlotId(targetSlotId);
+  const storage = getStorage();
+  if (storage) {
+    try {
+      storage.setItem(getSlotKey(target), JSON.stringify(res.state));
+      storage.setItem(SLOTS_MIGRATED_KEY, '1');
+    } catch (e) {
+      // 無視
+    }
+  }
+
+  if (switchToTarget || target === activeSlotId) {
+    setActiveSlotId(target);
+    state = res.state;
+    resetUiTransientState();
+  }
+  return { ok: true, slotId: target, state: res.state };
 }

@@ -188,6 +188,11 @@
       <symbol id="ic-zap" viewBox="0 0 24 24">
         <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
       </symbol>
+      <symbol id="ic-save" viewBox="0 0 24 24">
+        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+        <polyline points="17 21 17 13 7 13 7 21" />
+        <polyline points="7 3 7 8 15 8" />
+      </symbol>
     </defs>
   </svg>
 
@@ -206,6 +211,10 @@
             <span>医療の質</span>
             <strong class="num" id="hdr-quality">55</strong>
             <svg class="ic ic-xxs info-tint"><use href="#ic-info"></use></svg>
+          </button>
+          <button type="button" class="icon-btn save-slot-btn" id="btn-save-manager" aria-label="セーブスロット・データ引き継ぎを開く" title="セーブスロット・引き継ぎ">
+            <svg class="ic ic-sm"><use href="#ic-save"></use></svg>
+            <span class="slot-chip num" id="hdr-slot-badge">S1</span>
           </button>
           <button type="button" class="icon-btn" id="btn-help" aria-label="前任院長からの引き継ぎ書を開く" title="引き継ぎ書（？）">
             <svg class="ic ic-sm"><use href="#ic-help"></use></svg>
@@ -846,8 +855,11 @@
           </header>
           <div class="card-body">
             <div class="data-reset-row">
-              <p class="help-caption">経営状態はブラウザ（localStorage）に毎ターン自動保存されます。</p>
-              <button type="button" class="btn btn-danger-outline" id="btn-reset-game">最初からやり直す</button>
+              <p class="help-caption">経営状態は選択中のセーブスロット（全3枠）へ毎ターン自動保存されます。スロット切替やバックアップもこちらから行えます。</p>
+              <div class="data-action-btns">
+                <button type="button" class="btn btn-primary-sm" id="btn-open-save-manager">スロット管理・データ引き継ぎ</button>
+                <button type="button" class="btn btn-danger-outline" id="btn-reset-game">現在スロットを初期化</button>
+              </div>
             </div>
           </div>
         </article>

@@ -4,7 +4,7 @@
      オフライン時のみキャッシュへフォールバックする安全設計。
    ========================================================================== */
 
-const CACHE_NAME = 'hospital-sim-v2-0-1';
+const CACHE_NAME = 'hospital-sim-v2-0-4';
 
 // オフライン起動に最低限必要なコア資産（相対パス指定で GitHub Pages サブパス対応）
 const CORE_ASSETS = [

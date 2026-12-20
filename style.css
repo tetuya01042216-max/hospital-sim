@@ -4414,3 +4414,331 @@ button:disabled {
     font-size: 10px;
   }
 }
+
+/* ==========================================================================
+   セーブ・データ引き継ぎモーダル
+   ========================================================================== */
+.data-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.data-action-btns .btn {
+  flex: 1 1 130px;
+}
+
+.save-status-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-mid);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.save-status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.save-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.save-status-grid > div {
+  background: #ffffff;
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.save-status-grid small {
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.save-status-grid strong {
+  font-size: 12.5px;
+  color: var(--text-main);
+}
+
+.save-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-light);
+}
+
+.save-section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.save-section-desc {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--text-sub);
+  line-height: 1.5;
+}
+
+.save-btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.save-btn-row .btn {
+  flex: 1 1 130px;
+}
+
+.save-code-box {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-mid);
+  border-radius: 6px;
+  padding: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--text-main);
+  background: #f8fafc;
+  resize: none;
+  word-break: break-all;
+}
+
+.save-code-box:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  background: #ffffff;
+}
+
+.save-preview-area {
+  border-radius: 7px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11.5px;
+}
+
+.save-preview-area.is-ok {
+  background: var(--ok-soft);
+  border: 1px solid var(--ok-border);
+  color: #065f46;
+}
+
+.save-preview-area.is-error {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: #991b1b;
+}
+
+.save-preview-title {
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.save-preview-meta {
+  font-weight: 700;
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.85);
+  padding: 5px 8px;
+  border-radius: 5px;
+}
+
+.save-preview-warn,
+.save-preview-msg {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+/* 3スロット選択・ヘッダースロット表示 */
+.save-slot-btn {
+  width: auto;
+  padding: 0 7px;
+  gap: 3px;
+}
+
+.slot-chip {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.mode-slot-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-mid);
+  font-size: 11.5px;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 11px;
+  min-height: 26px;
+}
+
+.save-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.save-slot-card {
+  background: #ffffff;
+  border: 1px solid var(--border-mid);
+  border-left: 3px solid var(--border-mid);
+  border-radius: 7px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.save-slot-card.is-active {
+  border-color: var(--accent);
+  border-left-color: var(--accent);
+  background: #f0f9ff;
+}
+
+.save-slot-card.is-empty {
+  background: var(--bg-subtle);
+  border-style: dashed;
+}
+
+.save-slot-card.is-empty.is-active {
+  border-style: solid;
+  border-color: var(--accent);
+  background: #f0f9ff;
+}
+
+.save-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.save-slot-id-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.save-slot-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.save-slot-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.save-slot-badge.is-playing {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.save-slot-badge.is-empty {
+  background: #f1f5f9;
+  color: #64748b;
+  border: 1px solid var(--border-light);
+}
+
+.save-slot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.save-slot-meta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+.save-delete-confirm {
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: #991b1b;
+  font-size: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.save-delete-confirm-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.save-target-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.save-target-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-sub);
+}
+
+.save-target-pills {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.save-target-pill {
+  border: 1px solid var(--border-mid);
+  background: #ffffff;
+  color: var(--text-sub);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.save-target-pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}

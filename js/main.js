@@ -7,6 +7,7 @@ import { MAX_BEDS } from './data/master.js';
 import {
   state,
   uiState,
+  listSaveSlots,
   registerUiHooks,
   initStore
 } from './state/store.js';
@@ -67,7 +68,8 @@ import {
   showModeSelectModal,
   showRegionSelectModal,
   showRegionMapModal,
-  showMigrationNoticeModal
+  showMigrationNoticeModal,
+  showSaveManagerModal
 } from './ui/modals-flow.js';
 
 export function renderAll() {
@@ -267,9 +269,13 @@ export function bindEvents() {
     }
   });
 
-  // 引き継ぎ書・リセット・モーダル閉じる
+  // 引き継ぎ書・セーブ管理・リセット・モーダル閉じる
   document.getElementById('btn-help').addEventListener('click', () => showBriefingModal(0));
   document.getElementById('btn-home-briefing').addEventListener('click', () => showBriefingModal(0));
+  const btnHeaderSave = document.getElementById('btn-save-manager');
+  if (btnHeaderSave) btnHeaderSave.addEventListener('click', showSaveManagerModal);
+  const btnOpenSave = document.getElementById('btn-open-save-manager');
+  if (btnOpenSave) btnOpenSave.addEventListener('click', showSaveManagerModal);
   document.getElementById('btn-reset-game').addEventListener('click', showResetConfirmModal);
   document.getElementById('modal-close-x').addEventListener('click', closeModal);
   document.getElementById('modal-backdrop').addEventListener('click', (e) => {
@@ -314,7 +320,12 @@ document.addEventListener('DOMContentLoaded', () => {
     uiState.needsMigrationNotice = false;
     showMigrationNoticeModal();
   } else if (!state.modeSelected) {
-    showModeSelectModal({ nextShowBriefing: true });
+    const hasAnySavedSlot = listSaveSlots().some((sl) => !sl.empty);
+    if (hasAnySavedSlot) {
+      showSaveManagerModal({ isStartup: true });
+    } else {
+      showModeSelectModal({ nextShowBriefing: true });
+    }
   } else if (!state.regionSelected) {
     showRegionSelectModal({ nextShowBriefing: true });
   } else if (!state.briefingSeen) {
